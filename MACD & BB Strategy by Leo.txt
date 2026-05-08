@@ -1,0 +1,113 @@
+// This Pine Script® code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © Llopezf
+
+//@version=5
+indicator("MACD & BB Strategy by Leo", overlay=true, max_labels_count = 100, max_lines_count = 100, max_bars_back = 500)
+
+// ===== INPUTS =====
+showBuySignal = input.bool(true, "Show Buy Signals")
+showSellSignal = input.bool(true, "Show Sell Signals")
+
+// ===== CONFIG =====
+fast   = input.int(12, title='Fast')
+slow   = input.int(26, title='Slow')
+signal = input.int(9, title='Signal')
+length1 = input.int(100, title='Bollinger Lookback')
+multiplier = input.float(2, title='Multiplier')
+
+// ===== MACD =====
+macd_line   = ta.ema(close, fast) - ta.ema(close, slow)
+signal_line = ta.ema(macd_line, signal)
+
+// ===== BOLLINGER =====
+basis = ta.sma(close, length1)
+dev = multiplier * ta.stdev(close, length1)
+lower_boll = basis - dev
+upper_boll = basis + dev
+mid_line = basis
+
+// ===== SEÑALES =====
+buy_signal =
+     math.min(open[1], close[1]) <= lower_boll[1] and
+     math.max(open[1], close[1]) <= mid_line and
+     macd_line[1] > signal_line[1] and
+     macd_line[2] < signal_line[2]
+
+sell_signal =
+     math.max(open[1], close[1]) >= upper_boll[1] and
+     math.min(open[1], close[1]) >= mid_line and
+     macd_line[1] < signal_line[1] and
+     macd_line[2] > signal_line[2]
+
+// ===== PLOT SEÑALES =====
+plotshape(buy_signal and showBuySignal, style=shape.triangleup, color=color.green, location=location.belowbar, size = size.normal)
+plotshape(sell_signal and showSellSignal, style=shape.triangledown, color=color.red, location=location.abovebar, size = size.normal)
+
+// ===== BASE =====
+range1 = high[1] - low[1]
+entry = open
+
+bar_size = timeframe.multiplier * (timeframe.isdaily?1440:timeframe.isweekly?7*1440:timeframe.ismonthly?30*1440:1) * 60*1000
+right_time = time + bar_size * 40
+
+// ===== FUNCIÓN PARA TEXTO =====
+f_label_text(name, price) =>
+    name + " (" + str.tostring(price, format.mintick) + ")"
+
+// ===== BUY =====
+if buy_signal and showBuySignal
+    tp1 = entry + range1 * 1
+    tp2 = entry + range1 * 2
+    tp3 = entry + range1 * 3
+
+    // SL y Entry
+    line.new(time, low[1] - range1 * 2, right_time, low[1] - range1 * 2, xloc.bar_time, color=color.red, width=3)
+    line.new(time, entry, right_time, entry, xloc.bar_time, color=color.blue, width=3)
+    label.new(time, entry, f_label_text("Entry ", entry),xloc=xloc.bar_time, style=label.style_label_right,color=color.blue, 
+               textcolor=color.white, tooltip= "If the price returns and covers the triangle with body, then the target is the SL")
+    // TP1
+    line.new(time, tp1, right_time, tp1, xloc.bar_time, color=color.green, width=2)
+    label.new(time, tp1, f_label_text("TP1 ", tp1),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.green, textcolor=color.white)
+
+    // TP2
+    line.new(time, tp2, right_time, tp2, xloc.bar_time, color=color.lime, width=2)
+    label.new(time, tp2, f_label_text("TP2 ", tp2),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.lime, textcolor=color.black)
+
+    // TP3
+    line.new(time, tp3, right_time, tp3, xloc.bar_time, color=color.teal, width=2)
+    label.new(time, tp3, f_label_text("TP3 ", tp3),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.teal, textcolor=color.white)
+
+// ===== SELL =====
+if sell_signal and showSellSignal
+    tp1 = entry - range1 * 1
+    tp2 = entry - range1 * 2
+    tp3 = entry - range1 * 3
+
+    // SL y Entry
+    line.new(time, high[1] + range1 * 2, right_time, high[1] + range1 * 2, xloc.bar_time, color=color.green, width=3)
+    line.new(time, entry, right_time, entry, xloc.bar_time, color=color.blue, width=3)
+    label.new(time, entry, f_label_text("Entry ", entry),xloc=xloc.bar_time, style=label.style_label_right,color=color.blue, 
+               textcolor=color.white, tooltip= "If the price returns and covers the triangle with body, then the target is the SL")
+    // TP1
+    line.new(time, tp1, right_time, tp1, xloc.bar_time, color=color.red, width=2)
+    label.new(time, tp1, f_label_text("TP1 ", tp1),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.red, textcolor=color.white)
+
+    // TP2
+    line.new(time, tp2, right_time, tp2, xloc.bar_time, color=color.orange, width=2)
+    label.new(time, tp2, f_label_text("TP2 ", tp2),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.orange, textcolor=color.white)
+
+    // TP3
+    line.new(time, tp3, right_time, tp3, xloc.bar_time, color=color.maroon, width=2)
+    label.new(time, tp3, f_label_text("TP3 ", tp3),
+         xloc=xloc.bar_time, style=label.style_label_right,
+         color=color.maroon, textcolor=color.white)

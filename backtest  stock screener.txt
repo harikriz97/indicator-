@@ -1,0 +1,261 @@
+📌 Finviz Universal Constructor
+What is this indicator?
+
+This is a universal filter indicator designed to replicate the logic of the Finviz screener directly inside TradingView, with the ability to see signals historically.
+
+It combines:
+
+📊 Technical analysis (price, trend, momentum)
+
+📈 Fundamental analysis (company financials)
+
+🧠 Screener logic (signal appears only when all conditions are met)
+
+In simple terms:
+
+The indicator checks whether a stock matches your conditions and displays it on the chart.
+
+🎯 Why is it useful?
+
+The indicator performs three main functions:
+
+1️⃣ Identifying entry points
+
+If a stock meets all selected conditions — a signal appears.
+
+2️⃣ Historical backtesting
+
+You can review the chart historically:
+
+Where signals appeared
+
+How profitable they were
+
+Whether filters were effective
+
+3️⃣ Creating a custom trading system
+
+You can combine fundamentals + technicals to build a unique strategy.
+
+⚙️ Full settings
+🔹 1. Preset (Ready configurations)
+
+Ready-made strategies:
+
+🔥 Breakout — finds breakouts
+
+🚀 Momentum — strong momentum stocks
+
+💎 Value — undervalued companies
+
+🔁 Rebound — post-drop rebound
+
+Custom — fully manual setup
+
+Selecting a preset automatically enables its filters.
+
+🔹 2. Technical filters
+
+These are chart-based conditions.
+
+📈 Moving Averages
+
+Price above SMA20
+
+Price above SMA50
+
+Price above SMA200
+
+Trend identification:
+
+Above 200 SMA → long-term uptrend
+
+Below 200 SMA → downtrend
+
+📊 RSI
+
+Selectable options:
+
+RSI > 50 (strong momentum)
+
+RSI < 30 (oversold)
+
+RSI > 70 (overbought)
+
+📉 Price change
+
+Daily change
+
+Weekly change
+
+Monthly change
+
+Distance from 52-week high
+
+📦 Volume
+
+Above average volume
+
+Rising volume
+
+Used for breakouts and strong moves.
+
+🔹 3. Fundamental filters
+
+Company financial data.
+
+💰 EPS (Earnings per share)
+
+Quarterly growth
+
+Yearly growth
+
+📊 Margins
+
+Gross Margin
+
+Operating Margin
+
+Net Margin
+
+Shows business efficiency.
+
+🏦 Debt & Liquidity
+
+Debt to Equity
+
+Current Ratio
+
+Quick Ratio
+
+Shows company stability.
+
+📈 Profitability
+
+ROE
+
+ROA
+
+Shows how efficiently capital is used.
+
+💵 Valuation
+
+P/E
+
+P/B
+
+Dividend Yield
+
+Helps find undervalued stocks.
+
+🟢 How signals work
+
+If all filters are satisfied:
+
+A green signal appears below the candle
+
+The table shows all conditions in green
+
+If at least one filter fails — no signal appears.
+
+📋 Condition table
+
+A table in the chart corner:
+
+🟢 Green — condition met
+🔴 Red — condition not met
+⚪ Gray — disabled
+
+Quickly see which conditions fail.
+
+🧠 How to use it
+Step 1
+
+Choose a strategy:
+
+Breakout?
+
+Long-term growth?
+
+Undervalued stock?
+
+Step 2
+
+Adjust filters to your preference.
+
+Step 3
+
+Backtest on the chart:
+
+Where signals appeared
+
+How price moved afterward
+
+Step 4
+
+Optimize filters if needed.
+
+🔥 Why it’s useful
+1️⃣ Saves time
+
+No need to check manually:
+
+EPS
+
+Margins
+
+Debt
+
+RSI
+
+Trend
+
+Everything is checked automatically.
+
+2️⃣ Removes emotions
+
+You only trade if:
+✔ All conditions are met
+✖ “I feel like it” doesn’t matter
+
+3️⃣ Combines fundamentals + technicals
+
+Usually traders use one or the other.
+This indicator merges both.
+
+4️⃣ Flexible for different styles
+
+Day trading
+
+Swing trading
+
+Investing
+
+Scalping (with technical filters)
+
+📊 Who is it for?
+
+Those who want to automate Finviz logic inside TradingView
+
+Traders building systematic strategies
+
+Those who want to test ideas historically
+
+Users working with US stocks
+
+Traders who want to see fundamental info on the chart
+
+🧩 Summary
+
+This indicator is not just a signal generator.
+It’s a strategy constructor.
+
+It allows you to:
+
+Create rules
+
+Test them historically
+
+Improve your system
+
+Remove subjectivity

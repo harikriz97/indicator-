@@ -1,0 +1,245 @@
+# PROFIT HUNTER EA v1.00 - User Guide
+
+## By MEOW PURR | Telegram: @MeowForex1
+
+---
+
+## 📋 QUICK START
+
+1. Attach EA to any chart (recommended:M1, M5, M15, M30, H1)
+2. Enable "Allow live trading" in MT4
+3. Set your preferred lot size and risk settings
+4. EA will automatically detect entries and manage trades
+
+---
+
+## ⚙️ SETTINGS EXPLAINED
+
+### 🔧 EA SETTINGS
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Magic Number** | Unique ID for EA trades. Change if running multiple EAs | 123456 |
+| **Trade Comment** | Label for trades in history | ProfitHunter |
+
+---
+
+### 💰 LOT SIZE
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Initial Lot Size** | Starting lot size for trades | 0.01 - 0.02 |
+| **Max Lot Size** | Maximum lot size limit (safety cap) | Based on account size |
+| **Lot Increment** | Lot increase step during recovery | 0.01 |
+
+**💡 Tip:** Start small. For $1000 account, use 0.01 initial lot.
+
+---
+
+### 🎯 TP/SL (USD)
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Take Profit USD** | Profit target in dollars per trade | $2 - $5 |
+| **Stop Loss USD** | Maximum loss in dollars per trade | $2 - $5 |
+
+**💡 Tip:** Keep TP and SL balanced. Example: TP $3, SL $2
+
+**⚠️ Note:** These values are for initial lot size. They scale automatically with lot size.
+
+---
+
+### 🔒 BREAKEVEN (USD)
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Enable Breakeven** | Turn breakeven feature ON/OFF | TRUE |
+| **BE Trigger USD** | Profit amount to activate breakeven | $1.00 |
+| **BE Lock Profit USD** | Profit to secure when BE activates | $0.20 |
+
+**💡 How it works:** When trade reaches $1 profit, SL moves to lock $0.20 profit.
+
+---
+
+### 📈 TRAILING (USD)
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Enable Trailing** | Turn trailing stop ON/OFF | TRUE |
+| **Trail Trigger USD** | Profit to start trailing | $1.50 |
+| **Trail Distance USD** | Distance between price and SL | $0.50 |
+| **Trail Step USD** | Minimum move to update trail | $0.10 |
+
+**💡 How it works:** After breakeven, when profit reaches $1.50, SL follows price keeping $0.50 distance.
+
+---
+
+### ⏰ TIME FILTER
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Enable Time Filter** | Trade only during specific hours | TRUE |
+| **Start Hour** | Hour to start trading (server time) | 8 |
+| **End Hour** | Hour to stop trading (server time) | 20 |
+
+**💡 Tip:** Avoid trading during low liquidity hours (late night). Check your broker's server time.
+
+**📌 Examples:**
+- London + NY session: Start 8, End 20
+- Asian session: Start 0, End 8
+- 24/7 trading: Disable filter
+
+---
+
+### 🌐 HTF FILTER (Higher Timeframe)
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Enable HTF Filter** | Trade only in HTF direction | TRUE |
+| **HTF Timeframe** | Higher timeframe to check | H1 or H4 |
+| **HTF EMA Fast** | Fast EMA period | 49 |
+| **HTF EMA Slow** | Slow EMA period | 89 |
+
+**💡 How it works:**
+- If HTF shows **BULLISH** → Only BUY trades allowed
+- If HTF shows **BEARISH** → Only SELL trades allowed
+
+**📌 Recommended HTF combinations:**
+| Chart TF | HTF Setting |
+|----------|-------------|
+| M5 | M30 or H1 |
+| M15 | H1 |
+| M30 | H4 |
+| H1 | H4 or D1 |
+
+---
+
+### 🔄 RECOVERY SYSTEM
+
+| Setting | Description | Recommended |
+|---------|-------------|-------------|
+| **Enable Recovery** | Activate loss recovery mode | TRUE |
+
+**💡 How it works:**
+1. Trade closes in loss → Lot size increases
+2. Next trade uses larger lot
+3. When total loss recovered → Lot resets to initial
+4. TP/SL/BE/Trail scale proportionally
+
+**⚠️ Warning:** Recovery requires sufficient account balance. Ensure Max Lot Size is set appropriately.
+
+---
+
+## 📊 DASHBOARD EXPLAINED
+
+```
+╔════════════════════════════════════════════╗
+║       PROFIT HUNTER EA v1.00               ║
+║           by MEOW PURR                     ║
+║       Telegram: @MeowForex1                ║
+╠════════════════════════════════════════════╣
+║ License: ACTIVE                            ║  ← Trial status
+║ Days Remaining: 61                         ║  ← Days until expiry
+║ Expiry Date: 2026.05.20                    ║  ← Expiry date
+╠════════════════════════════════════════════╣
+║ HTF Filter: ON (H1)                        ║  ← HTF status
+║ HTF Direction: ▲ BULLISH                   ║  ← Current HTF trend
+╠════════════════════════════════════════════╣
+║ Current Lot: 0.01                          ║  ← Active lot size
+║ Recovery: ON (Level 0)                     ║  ← Recovery status
+║ Cumulative Loss: $0.00                     ║  ← Loss to recover
+║ Trading Hours: ACTIVE                      ║  ← Time filter status
+║ Breakeven: NO                              ║  ← BE applied to trade
+╚════════════════════════════════════════════╝
+```
+
+
+
+## 📐 RECOMMENDED SETTINGS BY ACCOUNT SIZE
+
+### 💵 $500 - $1,000 Account
+```
+Initial Lot: 0.01
+Max Lot: 0.05
+TP: $2
+SL: $2
+BE Trigger: $1
+Trail Trigger: $1.50
+```
+
+### 💵 $1,000 - $5,000 Account
+```
+Initial Lot: 0.02
+Max Lot: 0.10
+TP: $4
+SL: $3
+BE Trigger: $2
+Trail Trigger: $3
+```
+
+### 💵 $5,000 - $10,000 Account
+```
+Initial Lot: 0.05
+Max Lot: 0.30
+TP: $10
+SL: $8
+BE Trigger: $5
+Trail Trigger: $7
+```
+
+### 💵 $10,000+ Account
+```
+Initial Lot: 0.10
+Max Lot: 0.50
+TP: $20
+SL: $15
+BE Trigger: $10
+Trail Trigger: $15
+```
+
+
+## 🎯 BEST PRACTICES
+
+### ✅ DO:
+- Start with demo account first
+- Use recommended settings for your account size
+- Enable HTF filter for cleaner trades
+- Keep EA running 24/5 on VPS
+- Monitor weekly performance
+
+### ❌ DON'T:
+- Over-leverage (too large lot size)
+- Set Max Lot too high
+- Disable all filters at once
+- Run on multiple pairs with same Magic Number
+- Interfere with EA trades manually
+
+
+
+## 🔧 TROUBLESHOOTING
+
+| Issue | Solution |
+|-------|----------|
+| EA not trading | Check time filter, HTF filter, trading hours |
+| "Trade context busy" | Wait, MT4 is processing |
+| Large spread error | Trade during active sessions |
+| License expired | Contact @MeowForex1 |
+| No signals | Normal - EA waits for quality setups |
+
+
+
+## 📞 SUPPORT
+
+**Telegram:** @MeowForex1
+
+For full version, updates, and support - contact via Telegram.
+
+
+
+## ⚠️ RISK DISCLAIMER
+
+Trading forex involves substantial risk. Past performance does not guarantee future results. Only trade with money you can afford to lose. This EA is a tool to assist trading - not a guaranteed profit system.
+
+
+
+**© MEOW PURR | Profit Hunter EA v1.00**

@@ -1,0 +1,83 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Join our channel for more free tools: https://t.me/simpleforextools
+
+//@version=5
+indicator("Market Structure Channels [Clean & Safe]", overlay=true)
+
+// ─── Inputs ───
+pivotLen = input.int(10, "Pivot Length", minval=5)
+lookback = input.int(40, "Channel Lookback", minval=20)
+
+// ─── Pivots ───
+ph = ta.pivothigh(high, pivotLen, pivotLen)
+pl = ta.pivotlow(low, pivotLen, pivotLen)
+
+// ─── High / Low Levels ───
+hi = ta.highest(high, lookback)
+lo = ta.lowest(low, lookback)
+
+// ─── Trend Slope ───
+slope = ta.linreg(close, lookback, 0) - ta.linreg(close, lookback, 1)
+
+// ─── Trend State ───
+bull = slope > 0
+bear = slope < 0
+
+// ─── Lines (SAFE METHOD) ───
+var line upLine = na
+var line dnLine = na
+
+if barstate.islast
+    line.delete(upLine)
+    line.delete(dnLine)
+
+    if bull
+        upLine := line.new(bar_index - lookback, hi, bar_index, hi, color=color.new(color.green, 60), width=2)
+        dnLine := line.new(bar_index - lookback, lo, bar_index, lo, color=color.new(color.green, 60), width=2)
+
+    if bear
+        upLine := line.new(bar_index - lookback, hi, bar_index, hi, color=color.new(color.red, 60), width=2)
+        dnLine := line.new(bar_index - lookback, lo, bar_index, lo, color=color.new(color.red, 60), width=2)
+
+// ─── Pivot Label ───
+if ph
+    label.new(bar_index - pivotLen, high[pivotLen], "Pivot High", style=label.style_label_down, color=color.orange, textcolor=color.white)
+
+// ─── Trend Label ───
+if barstate.islast
+    if bull
+        label.new(bar_index, high, "Ascending Structure", style=label.style_label_left, color=color.black, textcolor=color.white)
+    if bear
+        label.new(bar_index, high, "Descending Structure", style=label.style_label_left, color=color.black, textcolor=color.white)
+
+
+
+// ╔════════════════════════════════╗
+// ║      Download at               ║
+// ╚════════════════════════════════╝
+// ███████╗██╗███╗   ███╗██████╗ ██╗     ███████╗
+// ██╔════╝██║████╗ ████║██╔══██╗██║     ██╔════╝
+// ███████╗██║██╔████╔██║██████╔╝██║     █████╗  
+// ╚════██║██║██║╚██╔╝██║██╔═══╝ ██║     ██╔══╝  
+// ███████║██║██║ ╚═╝ ██║██║     ███████╗███████╗
+// ╚══════╝╚═╝╚═╝     ╚═╝╚═╝     ╚══════╝╚══════╝
+// ███████╗ ██████╗ ██████╗ ███████╗██╗  ██╗
+// ██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝
+// █████╗  ██║   ██║██████╔╝█████╗   ╚███╔╝ 
+// ██╔══╝  ██║   ██║██╔══██╗██╔══╝   ██╔██╗ 
+// ██║     ╚██████╔╝██║  ██║███████╗██╔╝ ██╗
+// ╚═╝      ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+// ████████╗ ██████╗  ██████╗ ██╗     ███████╗
+// ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██╔════╝
+//    ██║   ██║   ██║██║   ██║██║     ███████╗
+//    ██║   ██║   ██║██║   ██║██║     ╚════██║
+//    ██║   ╚██████╔╝╚██████╔╝███████╗███████║
+//    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚══════╝
+
+// ==========================================================================================
+
+// === Dashboard with Telegram Link ===
+var table myTable = table.new(position.top_center, 1, 1, border_width=1, frame_color=color.black, bgcolor=color.white)
+
+// Add Telegram Message to Dashboard
+table.cell(myTable, 0, 0, "Join Telegram @simpleforextools", bgcolor=color.blue, text_color=color.white, text_size=size.normal)

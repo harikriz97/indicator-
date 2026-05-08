@@ -1,0 +1,181 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Join our channel for more free tools: https://t.me/simpleforextools
+
+//@version=6
+indicator("Nexus Liquidity Engine - Multi-TF", overlay=true, max_lines_count=500, max_labels_count=500)
+
+// --- הגדרות פילטר מגמה ---
+group_filter = "Trend Filter Settings"
+use_trend_filter = input.bool(false, "Enable Trend Following Mode?", group=group_filter)
+ema_len = input.int(50, "Trend EMA Length", minval=1, group=group_filter)
+
+// --- הגדרות תצוגה ---
+group_h1  = "H1 Settings"
+show_h1   = input.bool(true, "Show H1 Liquidity?", group=group_h1)
+h1_pivot  = input.int(15, "H1 Pivot Strength", minval=1, group=group_h1)
+
+group_m15 = "M15 Settings"
+show_m15  = input.bool(true, "Show M15 Liquidity?", group=group_m15)
+m15_pivot = input.int(10, "M15 Pivot Strength", minval=1, group=group_m15)
+
+group_m5  = "M5 Settings"
+show_m5   = input.bool(true, "Show M5 Liquidity?", group=group_m5)
+m5_pivot  = input.int(5, "M5 Pivot Strength", minval=1, group=group_m5)
+
+group_m1  = "M1 Settings"
+show_m1   = input.bool(true, "Show M1 Liquidity?", group=group_m1)
+m1_pivot  = input.int(3, "M1 Pivot Strength", minval=1, group=group_m1)
+
+// --- זיהוי מגמה ---
+ema_trend = ta.ema(close, ema_len)
+is_uptrend = close > ema_trend
+is_downtrend = close < ema_trend
+
+should_show_sweep(is_high_sweep) =>
+    bool result = true
+    if use_trend_filter
+        if is_high_sweep
+            result := is_downtrend
+        else
+            result := is_uptrend
+    result
+
+// --- שליפת נתונים מרחוק ---
+[h1_hi, h1_hi_t, h1_lo, h1_lo_t] = request.security(syminfo.tickerid, "60", [ta.pivothigh(h1_pivot, h1_pivot), time[h1_pivot], ta.pivotlow(h1_pivot, h1_pivot), time[h1_pivot]], lookahead=barmerge.lookahead_on)
+[m15_hi, m15_hi_t, m15_lo, m15_lo_t] = request.security(syminfo.tickerid, "15", [ta.pivothigh(m15_pivot, m15_pivot), time[m15_pivot], ta.pivotlow(m15_pivot, m15_pivot), time[m15_pivot]], lookahead=barmerge.lookahead_on)
+[m5_hi, m5_hi_t, m5_lo, m5_lo_t] = request.security(syminfo.tickerid, "5", [ta.pivothigh(m5_pivot, m5_pivot), time[m5_pivot], ta.pivotlow(m5_pivot, m5_pivot), time[m5_pivot]], lookahead=barmerge.lookahead_on)
+
+m1_hi = ta.pivothigh(m1_pivot, m1_pivot)
+m1_hi_t = time[m1_pivot]
+m1_lo = ta.pivotlow(m1_pivot, m1_pivot)
+m1_lo_t = time[m1_pivot]
+
+// משתני זיכרון
+var float act_h1_hi = na, var int act_h1_hi_t = na
+var float act_h1_lo = na, var int act_h1_lo_t = na
+var float act_m15_hi = na, var int act_m15_hi_t = na
+var float act_m15_lo = na, var int act_m15_lo_t = na
+var float act_m5_hi = na, var int act_m5_hi_t = na
+var float act_m5_lo = na, var int act_m5_lo_t = na
+var float act_m1_hi = na, var int act_m1_hi_t = na
+var float act_m1_lo = na, var int act_m1_lo_t = na
+
+// עדכון רמות
+if show_h1
+    if not na(h1_hi)
+        act_h1_hi := h1_hi
+        act_h1_hi_t := h1_hi_t
+    if not na(h1_lo)
+        act_h1_lo := h1_lo
+        act_h1_lo_t := h1_lo_t
+
+if show_m15
+    if not na(m15_hi)
+        act_m15_hi := m15_hi
+        act_m15_hi_t := m15_hi_t
+    if not na(m15_lo)
+        act_m15_lo := m15_lo
+        act_m15_lo_t := m15_lo_t
+
+if show_m5
+    if not na(m5_hi)
+        act_m5_hi := m5_hi
+        act_m5_hi_t := m5_hi_t
+    if not na(m5_lo)
+        act_m5_lo := m5_lo
+        act_m5_lo_t := m5_lo_t
+
+if show_m1
+    if not na(m1_hi)
+        act_m1_hi := m1_hi
+        act_m1_hi_t := int(m1_hi_t)
+    if not na(m1_lo)
+        act_m1_lo := m1_lo
+        act_m1_lo_t := int(m1_lo_t)
+
+// --- ניקוי רמות שנפרצו בסגירה ---
+if not na(act_h1_hi) and close > act_h1_hi
+    act_h1_hi := na
+if not na(act_h1_lo) and close < act_h1_lo
+    act_h1_lo := na
+if not na(act_m15_hi) and close > act_m15_hi
+    act_m15_hi := na
+if not na(act_m15_lo) and close < act_m15_lo
+    act_m15_lo := na
+if not na(act_m5_hi) and close > act_m5_hi
+    act_m5_hi := na
+if not na(act_m5_lo) and close < act_m5_lo
+    act_m5_lo := na
+if not na(act_m1_hi) and close > act_m1_hi
+    act_m1_hi := na
+if not na(act_m1_lo) and close < act_m1_lo
+    act_m1_lo := na
+
+// --- זיהוי Sweep וציור חצים ---
+
+// H1 (אדום/ירוק)
+if show_h1 and not na(act_h1_hi) and high > act_h1_hi and close < act_h1_hi and should_show_sweep(true)
+    line.new(act_h1_hi_t, act_h1_hi, time, high, xloc=xloc.bar_time, color=color.red, width=2, style=line.style_arrow_right)
+    label.new(bar_index, high, "H1 SWEEP", color=color.red, textcolor=color.white, style=label.style_label_down, size=size.small)
+    act_h1_hi := na
+if show_h1 and not na(act_h1_lo) and low < act_h1_lo and close > act_h1_lo and should_show_sweep(false)
+    line.new(act_h1_lo_t, act_h1_lo, time, low, xloc=xloc.bar_time, color=color.green, width=2, style=line.style_arrow_right)
+    label.new(bar_index, low, "H1 SWEEP", color=color.green, textcolor=color.white, style=label.style_label_up, size=size.small)
+    act_h1_lo := na
+
+// M15 (כתום/תכלת)
+if show_m15 and not na(act_m15_hi) and high > act_m15_hi and close < act_m15_hi and should_show_sweep(true)
+    line.new(act_m15_hi_t, act_m15_hi, time, high, xloc=xloc.bar_time, color=color.orange, width=2, style=line.style_arrow_right)
+    label.new(bar_index, high, "M15 SWEEP", color=color.orange, textcolor=color.white, style=label.style_label_down, size=size.small)
+    act_m15_hi := na
+if show_m15 and not na(act_m15_lo) and low < act_m15_lo and close > act_m15_lo and should_show_sweep(false)
+    line.new(act_m15_lo_t, act_m15_lo, time, low, xloc=xloc.bar_time, color=color.teal, width=2, style=line.style_arrow_right)
+    label.new(bar_index, low, "M15 SWEEP", color=color.teal, textcolor=color.white, style=label.style_label_up, size=size.small)
+    act_m15_lo := na
+
+// M1 (בורדו/כחול נייבי)
+if show_m1 and not na(act_m1_hi) and high > act_m1_hi and close < act_m1_hi and should_show_sweep(true)
+    line.new(act_m1_hi_t, act_m1_hi, time, high, xloc=xloc.bar_time, color=color.maroon, width=1, style=line.style_arrow_right)
+    label.new(bar_index, high, "M1 SWEEP", color=color.maroon, textcolor=color.white, style=label.style_label_down, size=size.tiny)
+    act_m1_hi := na
+if show_m1 and not na(act_m1_lo) and low < act_m1_lo and close > act_m1_lo and should_show_sweep(false)
+    line.new(act_m1_lo_t, act_m1_lo, time, low, xloc=xloc.bar_time, color=color.navy, width=1, style=line.style_arrow_right)
+    label.new(bar_index, low, "M1 SWEEP", color=color.navy, textcolor=color.white, style=label.style_label_up, size=size.tiny)
+    act_m1_lo := na
+
+// --- תצוגת רמות יעד ---
+plot(show_h1 ? act_h1_hi : na, "H1 Hi", color=color.new(color.gray, 70), style=plot.style_linebr)
+plot(show_h1 ? act_h1_lo : na, "H1 Lo", color=color.new(color.gray, 70), style=plot.style_linebr)
+plot(show_m1 ? act_m1_hi : na, "M1 Hi", color=color.new(color.maroon, 80), style=plot.style_linebr)
+plot(show_m1 ? act_m1_lo : na, "M1 Lo", color=color.new(color.navy, 80), style=plot.style_linebr)
+
+
+// ╔════════════════════════════════╗
+// ║      Download at               ║
+// ╚════════════════════════════════╝
+// ███████╗██╗███╗   ███╗██████╗ ██╗     ███████╗
+// ██╔════╝██║████╗ ████║██╔══██╗██║     ██╔════╝
+// ███████╗██║██╔████╔██║██████╔╝██║     █████╗  
+// ╚════██║██║██║╚██╔╝██║██╔═══╝ ██║     ██╔══╝  
+// ███████║██║██║ ╚═╝ ██║██║     ███████╗███████╗
+// ╚══════╝╚═╝╚═╝     ╚═╝╚═╝     ╚══════╝╚══════╝
+// ███████╗ ██████╗ ██████╗ ███████╗██╗  ██╗
+// ██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝
+// █████╗  ██║   ██║██████╔╝█████╗   ╚███╔╝ 
+// ██╔══╝  ██║   ██║██╔══██╗██╔══╝   ██╔██╗ 
+// ██║     ╚██████╔╝██║  ██║███████╗██╔╝ ██╗
+// ╚═╝      ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+// ████████╗ ██████╗  ██████╗ ██╗     ███████╗
+// ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██╔════╝
+//    ██║   ██║   ██║██║   ██║██║     ███████╗
+//    ██║   ██║   ██║██║   ██║██║     ╚════██║
+//    ██║   ╚██████╔╝╚██████╔╝███████╗███████║
+//    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚══════╝
+
+// ==========================================================================================
+
+// === Dashboard with Telegram Link ===
+var table myTable = table.new(position.top_center, 1, 1, border_width=1, frame_color=color.black, bgcolor=color.white)
+
+// Add Telegram Message to Dashboard
+table.cell(myTable, 0, 0, "Join Telegram @simpleforextools", bgcolor=color.blue, text_color=color.white, text_size=size.normal)

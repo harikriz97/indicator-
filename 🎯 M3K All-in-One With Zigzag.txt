@@ -1,0 +1,402 @@
+//@version=5
+//m3akim
+indicator("🎯 M3K : All in One (Liquidity + ZigZag + Trend)", shorttitle="🎯 M3K All-in-One", overlay=true, max_boxes_count=500, max_labels_count=100, max_lines_count=500)
+
+import DevLucem/ZigLib/1 as ZigZag
+
+// ════════════════════════════════════════════════════════════════════════
+// 1. SETTINGS & INPUTS (الإعدادات)
+// ════════════════════════════════════════════════════════════════════════
+
+// --- BSL/SSL Settings (ZigZag Method - Library) ---
+g1 = "⚙ BSL/SSL (Liquidity Logic)"
+Depth = input.int(75, 'Liquidity Depth', minval=1, step=1, group=g1)
+Deviation = input.int(5, 'Liquidity Deviation', minval=1, step=1, group=g1)
+Backstep = input.int(2, 'Liquidity Backstep', minval=2, step=1, group=g1)
+box_offset = input.int(5, "Box Extension", group=g1)
+wait_confirmation = input.bool(true, "Wait for Confirmation (No Repaint)", group=g1)
+
+g2 = "🎨 BSL/SSL Colors"
+color_bsl = input.color(color.new(#00E676, 85), "BSL Zone", group=g2)
+color_bsl_border = input.color(color.new(#00E676, 0), "BSL Border", group=g2)
+color_ssl = input.color(color.new(#FF1744, 85), "SSL Zone", group=g2)
+color_ssl_border = input.color(color.new(#FF1744, 0), "SSL Border", group=g2)
+color_swept = input.color(color.new(color.gray, 90), "Swept Zones", group=g2)
+
+// --- Simple ZigZag Visuals (New Added Layer) ---
+g_sz = "📉 Simple ZigZag Line (Visual Only)"
+show_simple_zz = input.bool(true, "Show Simple ZigZag Line", group=g_sz)
+sz_len = input.int(75, "ZigZag Length", minval=1, group=g_sz, tooltip="Independent from Liquidity Depth")
+sz_col_up = input.color(color.green, "Up Line Color", group=g_sz)
+sz_col_dn = input.color(color.red, "Down Line Color", group=g_sz)
+sz_width = input.int(2, "Line Width", minval=1, group=g_sz)
+
+// --- MTF Levels ---
+g_mtf = "📍 MTF Reference Lines (Optional)"
+show_mtf_lines = input.bool(true, "Show MTF Lines", group=g_mtf)
+show_4h_line  = input.bool(true, "4 Hours", group=g_mtf)
+show_daily_line = input.bool(true, "Daily", group=g_mtf)
+show_weekly_line = input.bool(true, "Weekly", group=g_mtf)
+mtf_line_offset = input.int(25, "Line Extension", minval=2, maxval=100, group=g_mtf)
+
+color_4h_bsl  = input.color(color.new(#e5ed0b, 1), "4H BSL", group=g_mtf)
+color_4h_ssl  = input.color(color.new(#c5f009, 1), "4H SSL", group=g_mtf)
+color_daily_bsl = input.color(color.new(#058ded, 3), "Daily BSL", group=g_mtf)
+color_daily_ssl = input.color(color.new(#098be8, 3), "Daily SSL", group=g_mtf)
+color_weekly_bsl = input.color(color.new(#ca09ed, 2), "Weekly BSL", group=g_mtf)
+color_weekly_ssl = input.color(color.new(#b31ee9, 5), "Weekly SSL", group=g_mtf)
+
+// --- Trend Settings ---
+g_trend = "📈 Trend Settings"
+adxThresh = input.int(20, "ADX Threshold", minval=1, group=g_trend)
+
+// --- FVG Settings ---
+g_fvg = "🟦 FVG Settings"
+show_fvg = input.bool(true, "Show FVG", group=g_fvg)
+bullish_fvg_color = input.color(color.new(color.green, 80), "Bullish FVG", group=g_fvg)
+bearish_fvg_color = input.color(color.new(color.red, 80), "Bearish FVG", group=g_fvg)
+fvg_border_color  = input.color(color.new(color.gray, 50), "FVG Border", group=g_fvg)
+use_quality_filter = input.bool(true, "Quality Filter", group=g_fvg)
+filter_threshold   = input.float(0.5, "Candle Strength", minval=0.1, maxval=1.0, step=0.1, group=g_fvg)
+
+// --- Dashboard Settings ---
+g3 = "📊 Dashboard"
+show_dashboard = input.bool(true, "Show Dashboard", group=g3)
+dash_position = input.string("bottom_right", "Position", 
+     options=["top_right", "top_left", "bottom_right", "bottom_left"], group=g3)
+dash_size_input = input.string("tiny", "Text Size", 
+     options=["tiny", "small", "normal", "large", "huge"], group=g3)
+
+// ════════════════════════════════════════════════════════════════════════
+// 2. FVG LOGIC
+// ════════════════════════════════════════════════════════════════════════
+
+type FVG_Info
+    box fvg_box
+
+var FVG_Info[] bullish_fvgs = array.new<FVG_Info>()
+var FVG_Info[] bearish_fvgs = array.new<FVG_Info>()
+
+if show_fvg
+    bool is_bullish_fvg = low[0] > high[2]
+    bool is_bearish_fvg = high[0] < low[2]
+
+    float body_size = math.abs(close[1] - open[1])
+    float range_size = high[1] - low[1]
+    bool is_strong = range_size > 0 and (body_size / range_size) >= filter_threshold
+    bool filter_passed = use_quality_filter ? is_strong : true
+
+    if is_bullish_fvg and filter_passed
+        box new_box = box.new(bar_index[2], low[0], bar_index, high[2], 
+             border_color = fvg_border_color, bgcolor = bullish_fvg_color)
+        array.push(bullish_fvgs, FVG_Info.new(new_box))
+
+    if is_bearish_fvg and filter_passed
+        box new_box = box.new(bar_index[2], low[2], bar_index, high[0], 
+             border_color = fvg_border_color, bgcolor = bearish_fvg_color)
+        array.push(bearish_fvgs, FVG_Info.new(new_box))
+
+    if array.size(bullish_fvgs) > 0
+        for i = array.size(bullish_fvgs) - 1 to 0
+            FVG_Info fvg_info = array.get(bullish_fvgs, i)
+            bool is_mitigated = close < box.get_bottom(fvg_info.fvg_box)
+            if is_mitigated
+                box.delete(fvg_info.fvg_box)
+                array.remove(bullish_fvgs, i)
+            else
+                box.set_right(fvg_info.fvg_box, bar_index + 1)
+
+    if array.size(bearish_fvgs) > 0
+        for i = array.size(bearish_fvgs) - 1 to 0
+            FVG_Info fvg_info = array.get(bearish_fvgs, i)
+            bool is_mitigated = close > box.get_top(fvg_info.fvg_box)
+            if is_mitigated
+                box.delete(fvg_info.fvg_box)
+                array.remove(bearish_fvgs, i)
+            else
+                box.set_right(fvg_info.fvg_box, bar_index + 1)
+
+// ════════════════════════════════════════════════════════════════════════
+// 3. BSL/SSL LOGIC (Based on Library ZigZag)
+// ════════════════════════════════════════════════════════════════════════
+
+[direction, z1, z2] = ZigZag.zigzag(low, high, Depth, Deviation, Backstep)
+
+var box current_bsl_box = na
+var box current_ssl_box = na
+var float last_bsl_price = na
+var float last_ssl_price = na
+
+bool directionChanged = direction != direction[1]
+bool confirmed_change = false
+
+if wait_confirmation
+    if directionChanged and barstate.isconfirmed
+        confirmed_change := true
+else
+    confirmed_change := directionChanged
+
+if confirmed_change
+    if direction[1] == 1
+        last_bsl_price := z2.price[1]
+        current_bsl_box := box.new(z2.index[1], last_bsl_price, bar_index + box_offset, last_bsl_price, border_color=color_bsl_border, bgcolor=color_bsl, text="🎯 BSL", text_color=color_bsl_border, text_size=size.tiny)
+    else
+        last_ssl_price := z2.price[1]
+        current_ssl_box := box.new(z2.index[1], last_ssl_price, bar_index + box_offset, last_ssl_price, border_color=color_ssl_border, bgcolor=color_ssl, text="🎯 SSL", text_color=color_ssl_border, text_size=size.tiny, text_valign=text.align_bottom)
+
+if not na(current_bsl_box)
+    box.set_right(current_bsl_box, bar_index + box_offset)
+
+if not na(current_ssl_box)
+    box.set_right(current_ssl_box, bar_index + box_offset)
+
+if not na(current_bsl_box)
+    if high >= box.get_top(current_bsl_box)
+        box.set_bgcolor(current_bsl_box, color_swept)
+        box.set_border_color(current_bsl_box, color.new(color.gray, 50))
+        box.set_text_color(current_bsl_box, color.new(color.gray, 50))
+        box.set_text(current_bsl_box, "BSL Taken ✓")
+        box.set_right(current_bsl_box, bar_index)
+        current_bsl_box := na
+        last_bsl_price := na
+
+if not na(current_ssl_box)
+    if low <= box.get_bottom(current_ssl_box)
+        box.set_bgcolor(current_ssl_box, color_swept)
+        box.set_border_color(current_ssl_box, color.new(color.gray, 50))
+        box.set_text_color(current_ssl_box, color.new(color.gray, 50))
+        box.set_text(current_ssl_box, "SSL Taken ✓")
+        box.set_right(current_ssl_box, bar_index)
+        current_ssl_box := na
+        last_ssl_price := na
+
+// ════════════════════════════════════════════════════════════════════════
+// 4. SIMPLE ZIGZAG VISUAL LOGIC (Independent Layer)
+// ════════════════════════════════════════════════════════════════════════
+
+if show_simple_zz
+    sz_ph = ta.pivothigh(high, sz_len, sz_len)
+    sz_pl = ta.pivotlow(low, sz_len, sz_len)
+    
+    var int sz_dir = 0        // 1 = قمة، -1 = قاع
+    var int sz_last_idx = na  // مكان النقطة السابقة
+    var float sz_last_val = na // سعر النقطة السابقة
+    
+    // عند اكتشاف قمة جديدة ولم تكن القمة السابقة هي المسجلة
+    if not na(sz_ph) and sz_dir != 1
+        if not na(sz_last_idx)
+            line.new(sz_last_idx, sz_last_val, bar_index[sz_len], sz_ph, color=sz_col_up, width=sz_width)
+        sz_dir := 1
+        sz_last_idx := bar_index[sz_len]
+        sz_last_val := sz_ph
+    
+    // عند اكتشاف قاع جديد ولم يكن القاع السابق هو المسجل
+    if not na(sz_pl) and sz_dir != -1
+        if not na(sz_last_idx)
+            line.new(sz_last_idx, sz_last_val, bar_index[sz_len], sz_pl, color=sz_col_dn, width=sz_width)
+        sz_dir := -1
+        sz_last_idx := bar_index[sz_len]
+        sz_last_val := sz_pl
+
+// ════════════════════════════════════════════════════════════════════════
+// 5. FIXED DAILY & WEEKLY BIAS
+// ════════════════════════════════════════════════════════════════════════
+
+// Daily Bias
+[prev_d_open, prev_d_close] = request.security(syminfo.tickerid, "D", [open[1], close[1]], lookahead=barmerge.lookahead_on)
+
+int daily_bias = 0
+if prev_d_close > prev_d_open
+    daily_bias := 1  // صاعد
+else if prev_d_close < prev_d_open
+    daily_bias := -1 // هابط
+else
+    daily_bias := 0
+
+// Weekly Bias
+[prev_w_open, prev_w_close] = request.security(syminfo.tickerid, "W", [open[1], close[1]], lookahead=barmerge.lookahead_on)
+
+int weekly_bias = 0
+if prev_w_close > prev_w_open
+    weekly_bias := 1  // صاعد
+else if prev_w_close < prev_w_open
+    weekly_bias := -1 // هابط
+else
+    weekly_bias := 0
+
+// ════════════════════════════════════════════════════════════════════════
+// 6. MTF REFERENCE LINES (Optional)
+// ════════════════════════════════════════════════════════════════════════
+
+type LevelObj
+    line l
+    label txt
+    line status_line
+
+manage_mtf_level(LevelObj obj, bool show, bool is_new, float price, string txt, color col, bool is_bsl) =>
+    if show and show_mtf_lines
+        if is_new
+            line.delete(obj.l)
+            label.delete(obj.txt)
+            line.delete(obj.status_line)
+            
+            obj.l := line.new(bar_index, price, bar_index + mtf_line_offset, price, 
+                 color=col, style=line.style_dashed, width=1)
+            obj.txt := label.new(bar_index + mtf_line_offset, price, txt, 
+                 textcolor=col, style=label.style_none, size=size.tiny)
+            
+            bool is_hit = is_bsl ? high >= price : low <= price
+            color status_col = is_hit ? color.red : color.green
+            obj.status_line := line.new(bar_index + mtf_line_offset, price, 
+                 bar_index + mtf_line_offset + 5, price, color=status_col, width=3)
+        
+        if not na(obj.l)
+            line.set_x2(obj.l, bar_index + mtf_line_offset)
+            label.set_x(obj.txt, bar_index + mtf_line_offset)
+            line.set_x1(obj.status_line, bar_index + mtf_line_offset)
+            line.set_x2(obj.status_line, bar_index + mtf_line_offset + 5)
+            
+            bool swept = is_bsl ? high > price : low < price
+            if swept
+                line.set_style(obj.l, line.style_dotted)
+                line.set_color(obj.l, color.new(col, 70))
+                label.set_text(obj.txt, "⚡ " + txt)
+                line.set_color(obj.status_line, color.red)
+            else
+                line.set_color(obj.status_line, color.green)
+
+[h_4h, l_4h] = request.security(syminfo.tickerid, "240", [high, low], lookahead=barmerge.lookahead_off)
+[h_daily, l_daily] = request.security(syminfo.tickerid, "D", [high, low], lookahead=barmerge.lookahead_off)
+[h_weekly, l_weekly] = request.security(syminfo.tickerid, "W", [high, low], lookahead=barmerge.lookahead_off)
+
+is_new_4h = ta.change(time("240"))
+is_new_daily = ta.change(time("D"))
+is_new_weekly = ta.change(time("W"))
+
+var obj_4h_b = LevelObj.new()
+var obj_4h_s = LevelObj.new()
+var obj_d_b = LevelObj.new()
+var obj_d_s = LevelObj.new()
+var obj_w_b = LevelObj.new()
+var obj_w_s = LevelObj.new()
+
+manage_mtf_level(obj_4h_b, show_4h_line, is_new_4h, h_4h[1], "4H", color_4h_bsl, true)
+manage_mtf_level(obj_4h_s, show_4h_line, is_new_4h, l_4h[1], "4H", color_4h_ssl, false)
+manage_mtf_level(obj_d_b, show_daily_line, is_new_daily, h_daily[1], "D", color_daily_bsl, true)
+manage_mtf_level(obj_d_s, show_daily_line, is_new_daily, l_daily[1], "D", color_daily_ssl, false)
+manage_mtf_level(obj_w_b, show_weekly_line, is_new_weekly, h_weekly[1], "W", color_weekly_bsl, true)
+manage_mtf_level(obj_w_s, show_weekly_line, is_new_weekly, l_weekly[1], "W", color_weekly_ssl, false)
+
+// ════════════════════════════════════════════════════════════════════════
+// 7. TREND LOGIC
+// ════════════════════════════════════════════════════════════════════════
+
+f_get_trend_data() =>
+    [_, _, adx] = ta.dmi(14, 14)
+    [_, dir] = ta.supertrend(3.0, 10)
+    int s = 0
+    if adx < adxThresh
+        s := 0
+    else
+        s := dir < 0 ? 1 : -1
+    ph = ta.pivothigh(10, 10)
+    pl = ta.pivotlow(10, 10)
+    h_val = fixnan(ph)
+    l_val = fixnan(pl)
+    [s, h_val, l_val]
+
+[s_05, h_05, l_05] = request.security(syminfo.tickerid, "5", f_get_trend_data())
+[s_15, h_15, l_15] = request.security(syminfo.tickerid, "15", f_get_trend_data())
+[s_30, h_30, l_30] = request.security(syminfo.tickerid, "30", f_get_trend_data())
+[s_60, h_60, l_60] = request.security(syminfo.tickerid, "60", f_get_trend_data())
+[s_240, h_240, l_240] = request.security(syminfo.tickerid, "240", f_get_trend_data())
+[s_D, h_D, l_D] = request.security(syminfo.tickerid, "D", f_get_trend_data())
+[s_W, h_W, l_W] = request.security(syminfo.tickerid, "W", f_get_trend_data())
+
+// ════════════════════════════════════════════════════════════════════════
+// 8. UNIFIED DASHBOARD
+// ════════════════════════════════════════════════════════════════════════
+
+var table uniDash = na
+
+f_fill_row(table _tbl, string _txtSize, int _row, string _frameTxt, int _trendSt, float _hVal, float _lVal) =>
+    trend_sym = _trendSt == 1 ? "🟢" : _trendSt == -1 ? "🔴" : "⚪"
+    table.cell(_tbl, 0, _row, _frameTxt, text_color=color.white, text_size=_txtSize, 
+         bgcolor=color.new(#1a1a1a, 20))
+    table.cell(_tbl, 1, _row, trend_sym, text_size=_txtSize)
+    table.cell(_tbl, 2, _row, str.tostring(_hVal, format.mintick), text_color=color.green, text_size=_txtSize)
+    table.cell(_tbl, 3, _row, str.tostring(_lVal, format.mintick), text_color=color.red, text_size=_txtSize)
+
+table.delete(uniDash)
+
+if show_dashboard and barstate.islast
+    t_size = switch dash_size_input
+        "tiny" => size.tiny
+        "small" => size.small
+        "normal" => size.normal
+        "large" => size.large
+        "huge" => size.huge
+        => size.normal
+
+    pos = switch dash_position
+        "top_right" => position.top_right
+        "top_left" => position.top_left
+        "bottom_right" => position.bottom_right
+        => position.bottom_left
+    
+    uniDash := table.new(pos, 4, 12, border_width=1, border_color=#404040, 
+         bgcolor=color.new(#0a0a0a, 10))
+    
+    table.merge_cells(uniDash, 0, 0, 3, 0)
+    table.cell(uniDash, 0, 0, "🎯 M3K MARKET OVERVIEW", text_color=color.white, 
+         bgcolor=#1a1a2e, text_size=t_size)
+    
+    // ZigZag Liquidity Section
+    table.merge_cells(uniDash, 0, 1, 3, 1)
+    table.cell(uniDash, 0, 1, "── ZigZag Liquidity ──", text_color=color.gray, text_size=t_size)
+    
+    table.cell(uniDash, 0, 2, "BSL", text_color=color_bsl_border, text_size=t_size)
+    string bsl_txt = not na(last_bsl_price) ? str.tostring(last_bsl_price, format.mintick) : "Swept ✓"
+    table.cell(uniDash, 1, 2, bsl_txt, text_color=not na(last_bsl_price) ? color.white : color.gray, text_size=t_size)
+    table.merge_cells(uniDash, 1, 2, 3, 2)
+    
+    table.cell(uniDash, 0, 3, "SSL", text_color=color_ssl_border, text_size=t_size)
+    string ssl_txt = not na(last_ssl_price) ? str.tostring(last_ssl_price, format.mintick) : "Swept ✓"
+    table.cell(uniDash, 1, 3, ssl_txt, text_color=not na(last_ssl_price) ? color.white : color.gray, text_size=t_size)
+    table.merge_cells(uniDash, 1, 3, 3, 3)
+    
+    // Daily Bias (Fixed - Prev Day)
+    table.cell(uniDash, 0, 4, "Daily Bias", text_color=color.yellow, text_size=t_size)
+    string daily_bias_txt = daily_bias == 1 ? "↗ Bullish (Prev Day)" : 
+                           daily_bias == -1 ? "↘ Bearish (Prev Day)" : 
+                           "─ Neutral"
+    color daily_bias_col = daily_bias == 1 ? color.green : daily_bias == -1 ? color.red : color.gray
+    table.cell(uniDash, 1, 4, daily_bias_txt, text_color=daily_bias_col, text_size=t_size)
+    table.merge_cells(uniDash, 1, 4, 3, 4)
+    
+    // Weekly Bias (Fixed - Prev Week)
+    table.cell(uniDash, 0, 5, "Weekly Bias", text_color=color.orange, text_size=t_size)
+    string weekly_bias_txt = weekly_bias == 1 ? "↗ Bullish (Prev Wk)" : weekly_bias == -1 ? "↘ Bearish (Prev Wk)" : "─ Neutral"
+    color weekly_bias_col = weekly_bias == 1 ? color.green : weekly_bias == -1 ? color.red : color.gray
+    table.cell(uniDash, 1, 5, weekly_bias_txt, text_color=weekly_bias_col, text_size=t_size)
+    table.merge_cells(uniDash, 1, 5, 3, 5)
+    
+    // Trend Section
+    table.merge_cells(uniDash, 0, 6, 3, 6)
+    table.cell(uniDash, 0, 6, "── Trend Analysis ──", text_color=color.gray, text_size=t_size)
+    
+    table.cell(uniDash, 0, 7, "Frame", text_color=color.gray, text_size=t_size)
+    table.cell(uniDash, 1, 7, "Trend", text_color=color.aqua, text_size=t_size)
+    table.cell(uniDash, 2, 7, "P.High", text_color=color.green, text_size=t_size)
+    table.cell(uniDash, 3, 7, "P.Low", text_color=color.red, text_size=t_size)
+    
+    f_fill_row(uniDash, t_size, 8, "5m", s_05, h_05, l_05)
+    f_fill_row(uniDash, t_size, 9, "15m", s_15, h_15, l_15)
+    f_fill_row(uniDash, t_size, 10, "1H", s_60, h_60, l_60)
+    f_fill_row(uniDash, t_size, 11, "4H", s_240, h_240, l_240)
+
+// بصمة المطور
+var table watermarkTable = table.new(position.bottom_left, 1, 1)
+if barstate.islast
+    table.cell(watermarkTable, 0, 0, "@m3akim", text_color=color.new(color.gray, 75), 
+         text_size=size.normal, bgcolor=color.new(color.black, 100))

@@ -1,0 +1,1453 @@
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// Join our channel for more free tools: https://t.me/simpleforextools
+
+//@version=6
+indicator("SMC Precision Master", overlay=true, max_boxes_count=500, max_lines_count=150, max_labels_count=150)
+
+// ═══════════════════════════════════════
+// ⚙️ ОСНОВНЫЕ ПАРАМЕТРЫ — БЫСТРЫЙ ДОСТУП
+
+showFibLines = input.bool(false, "✓ Показать Фибоначчи", group="⚙️ Основные")
+invertFib = input.bool(false, "↕ Инвертировать Фибоначчи", group="⚙️ Основные")
+showFibFutureZones = input.bool(false, "✓ Будущие зоны Фибоначчи (61.8-78.6)", group="⚙️ Основные")
+showPremiumDiscount = input.bool(true, "✓ Премия/Дисконт (OTE)", group="⚙️ Основные")
+showPrevDayLevels = input.bool(false, "✓ Уровни предыдущего дня (High/Low)", group="⚙️ Основные")
+
+// ════════════════════════════════════════
+// РЕЖИМ ТРЕЙДИНГА
+
+enableAutomaticSignals = input.bool(false, "Автоматические сигналы", group="Режим трейдинга")
+showSignalHistory = input.bool(false, "Визуальная история сигналов", group="Режим трейдинга")
+useOBSignals = input.bool(false, "Сигналы OB", group="Режим трейдинга")
+useFVGSignals = input.bool(false, "Сигналы FVG (опционально)", group="Режим трейдинга")
+
+// ══════════════════════════════════════════
+// СТРУКТУРА
+
+swingLength = input.int(10, "Длина свинга", minval=5, group="Структура")
+internalSwingLength = input.int(5, "Длина внутреннего свинга", minval=2, group="Структура")
+showBOS = input.bool(false, "BOS/MSS", group="Структура")
+showCHoCH = input.bool(false, "CHoCH", group="Структура")
+showInternalStructure = input.bool(false, "Внутренняя структура", group="Структура")
+showEQH = input.bool(false, "Равные максимумы/минимумы", group="Структура")
+eqThreshold = input.float(0.02, "Допуск EQH/EQL %", minval=0.01, step=0.01, group="Структура")
+
+// ════════════════════════════════════════════
+// ОРДЕР-БЛОКИ
+
+showOB = input.bool(true, "Ордер-блоки", group="Ордер-блоки")
+showInternalOB = input.bool(true, "Внутренние OB", group="Ордер-блоки")
+showOBLabels = input.bool(true, "Подписи OB", group="Ордер-блоки")
+obMitigationType = input.string("Wick", "Тип митигации OB", options=["Close", "Wick"], group="Ордер-блоки")
+obFilterType = input.string("ATR", "Фильтр OB", options=["ATR", "CMR", "None"], group="Ордер-блоки")
+obFilterMultiplier = input.float(0.5, "Множитель фильтра OB", minval=0.1, maxval=3.0, step=0.1, group="Ордер-блоки")
+obTransparency = input.int(85, "Прозрачность OB", minval=0, maxval=100, group="Ордер-блоки")
+obMode = input.string("Standard", "Режим OB", options=["Strict", "Standard"], group="Ордер-блоки")
+
+// ═══════════════════════════════════════════════════
+// FVG & ЛИКВИДНОСТЬ
+
+liquidityLookback = input.int(20, "Глубина поиска ликвидности", minval=5, group="FVG & Ликвидность")
+showStrongWeakHL = input.bool(false, "Сильные/слабые High/Low", group="FVG & Ликвидность")
+showFVG = input.bool(true, "Fair Value Gaps", group="FVG & Ликвидность")
+showLiquidity = input.bool(false, "Зоны ликвидности", group="FVG & Ликвидность")
+fvgThreshold = input.float(0.3, "Порог FVG (множитель ATR)", minval=0, step=0.1, group="FVG & Ликвидность")
+showFVGLabels = input.bool(false, "Подписи FVG", group="FVG & Ликвидность")
+showFilledFVG = input.bool(false, "Показать заполненные FVG", group="FVG & Ликвидность")
+colorFilledFVG = input.color(color.new(#787b86, 73), "Цвет заполненных FVG", group="FVG & Ликвидность")
+
+// ══════════════════════════════════════════════════════
+// HTF БАЙАС & ПРЕМИЯ/ДИСКОНТ
+
+htfTimeframe = input.timeframe("240", "Таймфрейм HTF", group="HTF Байас")
+pdLookbackHTF = input.int(50, "Глубина поиска HTF", minval=20, group="HTF Байас")
+pdMode = input.string("Daily Range", "Режим P/D", options=["Trailing Swings", "Weekly Range", "Daily Range", "Monthly Range"], group="HTF Байас")
+pdZoneMode = input.string("5 Зон Фибоначчи", "Зоны P/D", options=["3 Простые зоны", "5 Зон Фибоначчи"], group="HTF Байас")
+showPDZones = input.bool(true, "Цветные зоны P/D", group="HTF Байас")
+pdStyle = input.string("Цветные зоны", "Стиль P/D", options=["Линии", "Цветные зоны", "Зоны + Линии"], group="HTF Байас")
+
+// ══════════════════════════════════════════════════════
+// ФИБОНАЧЧИ — РАСШИРЕННЫЕ ПАРАМЕТРЫ
+
+fibLength = input.int(80, "Период Фибоначчи", minval=20, maxval=200, group="Фибоначчи")
+showFibLabels = input.bool(false, "Подписи Фибоначчи", group="Фибоначчи")
+fibProjectionBars = input.int(50, "Бары проекции", minval=5, maxval=100, group="Фибоначчи")
+fibGapBars = input.int(5, "Разрыв перед зоной", minval=1, maxval=20, group="Фибоначчи")
+
+// ═══════════════════════════════════════════════════════
+// ПРЕДЫДУЩИЙ ДЕНЬ — РАСШИРЕННЫЕ ПАРАМЕТРЫ
+
+showDailyBias = input.bool(false, "Направление дневного байаса", group="Предыдущий день")
+pdLineStyle = input.string("Линия", "Стиль PDH/PDL", options=["Линия", "Зона"], group="Предыдущий день")
+pdTransparency = input.int(40, "Прозрачность PDH/PDL", minval=0, maxval=90, group="Предыдущий день")
+
+// ══════════════════════════════════════════════════════════════════════
+// СИГНАЛЫ (ТОЛЬКО КУЛДАУН)
+signalCooldown = input.int(10, "Кулдаун (бары)", minval=1, maxval=50, group="Сигналы")
+
+// ═══════════════════════════════════════════════════════════════════
+// ЦВЕТА
+colorBullishOB       = color.new(#00FF66, obTransparency)   // Бычьи OB
+colorBearishOB       = color.new(#FF0033, obTransparency)   // Медвежьи OB
+colorBullishInternalOB = color.new(#00FF66, 92)
+colorBearishInternalOB = color.new(#FF0033, 92)
+colorBullishFVG = color.new(#0066FF, 90)   // Бычьи FVG
+colorBearishFVG = color.new(#9900FF, 90)   // Медвежьи FVG
+colorBOS = color.new(#089981, 0)
+colorCHoCH = color.new(#2157f3, 0)
+colorMSS = color.new(#F23645, 0)
+colorEQH = color.new(#F23645, 60)
+colorEQL = color.new(#089981, 60)
+colorSignalA = color.new(#FFD700, 20)
+colorSignalB = color.new(#089981, 20)
+colorSignalC = color.new(color.gray, 40)
+colorSignalPlus = color.new(#9D4EDD, 20)
+
+// ═══════════════════════════════════════════════════════════════════
+// СТРУКТУРЫ ДАННЫХ (UDT)
+type OrderBlock
+    float top
+    float bottom
+    int startBar
+    bool isBullish
+    bool mitigated
+    bool isInternal
+    box displayBox
+    label displayLabel
+
+var array<OrderBlock> orderBlocks = array.new<OrderBlock>()
+
+// ═══════════════════════════════════════════════════════════════════
+// ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+cumulativeMeanRange(length) =>
+    var float sumRange = 0.0
+    var int count = 0
+    sumRange += high - low
+    count += 1
+    avgCount = math.min(count, length)
+    sumRange / avgCount
+
+isEqualPrice(price1, price2, tolerance) =>
+    diff = math.abs(price1 - price2) / price1
+    diff <= tolerance / 100
+
+// ═══════════════════════════════════════════════════════════════════
+// БАЗОВЫЕ ИНДИКАТОРЫ
+atrValue = ta.atr(14)
+volumeMA = ta.sma(volume, 20)
+isHighVolume = volume > volumeMA * 1.5
+
+// ✅ RSI для дашборда
+rsiValue = ta.rsi(close, 14)
+rsiOversold = rsiValue < 30
+rsiOverbought = rsiValue > 70
+rsiNeutral = rsiValue >= 30 and rsiValue <= 70
+
+// ═══════════════════════════════════════════════════════════════
+// HTF БАЙАС
+[htfHigh, htfLow, htfClose] = request.security(syminfo.tickerid, htfTimeframe, [high, low, close], lookahead=barmerge.lookahead_off)
+htfSwingHigh = ta.highest(htfHigh, pdLookbackHTF)
+htfSwingLow = ta.lowest(htfLow, pdLookbackHTF)
+htfEquilibrium = (htfSwingHigh + htfSwingLow) / 2
+htfRange = htfSwingHigh - htfSwingLow
+
+htfBullish = htfClose > htfEquilibrium
+htfBearish = htfClose < htfEquilibrium
+
+[dailyHigh, dailyLow, dailyClose] = request.security(syminfo.tickerid, "D", [high, low, close], lookahead=barmerge.lookahead_off)
+dailyRange = dailyHigh - dailyLow
+dailyEQ = (dailyHigh + dailyLow) / 2
+
+htfAlignmentBull = htfBullish
+htfAlignmentBear = htfBearish
+
+// ═══════════════════════════════════════════════════════════════════
+// УРОВНИ ПРЕДЫДУЩЕГО ДНЯ - ICT LEVELS
+// Получение данных предыдущего дня
+prevDayHigh = request.security(syminfo.tickerid, "D", high[1], lookahead=barmerge.lookahead_on)
+prevDayLow = request.security(syminfo.tickerid, "D", low[1], lookahead=barmerge.lookahead_on)
+prevDayClose = request.security(syminfo.tickerid, "D", close[1], lookahead=barmerge.lookahead_on)
+
+// Середина (50% диапазона предыдущего дня)
+prevDayMid = (prevDayHigh + prevDayLow) / 2
+
+// ═══════════════════════════════════════════════════════════════════
+// ДНЕВНОЙ БАЙАС ПО ICT
+// Переменные для байаса
+var string dailyBias = "NEUTRAL"
+var color dailyBiasColor = color.gray
+
+// Логика ICT: определение байаса относительно середины
+if barstate.isfirst or timeframe.change("D")
+    if close > prevDayMid
+        dailyBias := "BULLISH"
+        dailyBiasColor := #089981
+    else if close < prevDayMid
+        dailyBias := "BEARISH"
+        dailyBiasColor := #F23645
+    else
+        dailyBias := "NEUTRAL"
+        dailyBiasColor := color.gray
+
+// Динамическое обновление на пробой PDH/PDL
+if close > prevDayHigh
+    dailyBias := "BULLISH"
+    dailyBiasColor := #089981
+else if close < prevDayLow
+    dailyBias := "BEARISH"
+    dailyBiasColor := #F23645
+
+// ═══════════════════════════════════════════════════════════════════
+// ОСНОВНАЯ СТРУКТУРА (BOS/MSS/CHoCH)
+var float lastSwingHigh = na
+var float lastSwingLow = na
+var int lastSwingHighBar = na
+var int lastSwingLowBar = na
+var string currentTrend = "neutral"
+var bool recentBOS = false
+var bool recentCHoCH = false
+var int lastBOSBar = 0
+var int lastCHoCHBar = 0
+
+swingHigh = ta.pivothigh(high, swingLength, swingLength)
+swingLow = ta.pivotlow(low, swingLength, swingLength)
+
+if not na(swingHigh)
+    lastSwingHigh := swingHigh
+    lastSwingHighBar := bar_index - swingLength
+
+if not na(swingLow)
+    lastSwingLow := swingLow
+    lastSwingLowBar := bar_index - swingLength
+
+var line structureLine = na
+var label structureLabel = na
+
+f_drawStructure(price, barIdx, isBullish, isBOS) =>
+    labelText = isBullish ? (isBOS ? "BOS ↑" : "MSS ↑") : (isBOS ? "BOS ↓" : "MSS ↓")
+    labelColor = isBOS ? colorBOS : colorMSS
+    labelStyle = isBullish ? label.style_label_up : label.style_label_down
+
+    newLine = line.new(barIdx, price, bar_index, price, color=labelColor, width=2, style=line.style_dashed)
+    newLabel = label.new(bar_index, price, labelText, color=color.new(labelColor, 30), textcolor=color.white, style=labelStyle, size=size.small)
+
+    [newLine, newLabel]
+
+if showBOS
+    if not na(lastSwingHigh) and close > lastSwingHigh and currentTrend != "bullish"
+        isBOS = currentTrend == "bearish"
+
+        if not na(structureLine)
+            line.delete(structureLine)
+        if not na(structureLabel)
+            label.delete(structureLabel)
+
+        [newLine, newLabel] = f_drawStructure(lastSwingHigh, lastSwingHighBar, true, isBOS)
+        structureLine := newLine
+        structureLabel := newLabel
+
+        currentTrend := "bullish"
+        recentBOS := true
+        lastBOSBar := bar_index
+
+    if not na(lastSwingLow) and close < lastSwingLow and currentTrend != "bearish"
+        isBOS = currentTrend == "bullish"
+
+        if not na(structureLine)
+            line.delete(structureLine)
+        if not na(structureLabel)
+            label.delete(structureLabel)
+
+        [newLine, newLabel] = f_drawStructure(lastSwingLow, lastSwingLowBar, false, isBOS)
+        structureLine := newLine
+        structureLabel := newLabel
+
+        currentTrend := "bearish"
+        recentBOS := true
+        lastBOSBar := bar_index
+
+if bar_index - lastBOSBar > 20
+    recentBOS := false
+
+var label chochLabel = na
+var bool chochBullishTriggered = false
+var bool chochBearishTriggered = false
+
+if showCHoCH
+    if currentTrend == "bullish" and not na(lastSwingLow) and low <= lastSwingLow and not chochBearishTriggered
+        recentCHoCH := true
+        lastCHoCHBar := bar_index
+        chochBearishTriggered := true
+        if not na(chochLabel)
+            label.delete(chochLabel)
+        chochLabel := label.new(bar_index, lastSwingLow, "CHoCH ↓", color=color.new(colorCHoCH, 30), textcolor=color.white, style=label.style_label_down, size=size.small)
+
+    if currentTrend == "bearish" and not na(lastSwingHigh) and high >= lastSwingHigh and not chochBullishTriggered
+        recentCHoCH := true
+        lastCHoCHBar := bar_index
+        chochBullishTriggered := true
+        if not na(chochLabel)
+            label.delete(chochLabel)
+        chochLabel := label.new(bar_index, lastSwingHigh, "CHoCH ↑", color=color.new(colorCHoCH, 30), textcolor=color.white, style=label.style_label_up, size=size.small)
+
+    if recentBOS and bar_index == lastBOSBar
+        chochBullishTriggered := false
+        chochBearishTriggered := false
+
+if bar_index - lastCHoCHBar > 15
+    recentCHoCH := false
+
+// ═══════════════════════════════════════════════════════════════════
+// ВНУТРЕННЯЯ СТРУКТУРА
+
+var string internalTrend = "neutral"
+var float lastInternalHigh = na
+var float lastInternalLow = na
+
+internalHigh = ta.pivothigh(high, internalSwingLength, internalSwingLength)
+internalLow = ta.pivotlow(low, internalSwingLength, internalSwingLength)
+
+if showInternalStructure
+    if not na(internalHigh)
+        lastInternalHigh := internalHigh
+        if close > internalHigh and internalTrend != "bullish"
+            internalTrend := "bullish"
+
+    if not na(internalLow)
+        lastInternalLow := internalLow
+        if close < internalLow and internalTrend != "bearish"
+            internalTrend := "bearish"
+
+// ═══════════════════════════════════════════════════════════════════
+// ОРДЕР-БЛОКИ — ОПТИМИЗИРОВАННАЯ ВЕРСИЯ
+volatilityFilter = obFilterType == "ATR" ? ta.atr(14) : obFilterType == "CMR" ? cumulativeMeanRange(50) : 0.0
+
+// ─────────────────────────────────────────────────────────────────
+// УПРОЩЁННАЯ ВАЛИДАЦИЯ OB — 3 ЧЁТКИХ КРИТЕРИЯ
+// ─────────────────────────────────────────────────────────────────
+f_isValidOB(isBullish, candleIdx) =>
+    bool valid = false
+    float displacement = 0.0
+
+    if candleIdx >= 1
+        // Свеча OB
+        obOpen = open[candleIdx]
+        obClose = close[candleIdx]
+        obHigh = high[candleIdx]
+        obLow = low[candleIdx]
+
+        // Свеча импульса (пробивающая)
+        impIdx = candleIdx - 1
+        impOpen = open[impIdx]
+        impClose = close[impIdx]
+        impHigh = high[impIdx]
+        impLow = low[impIdx]
+
+        if isBullish
+            // ✅ КРИТЕРИЙ 1: OB — медвежья свеча (close < open)
+            obIsBearish = obClose < obOpen
+
+            // ✅ КРИТЕРИЙ 2: Импульс — сильная бычья свеча
+            impIsBullish = impClose > impOpen
+
+            // ✅ КРИТЕРИЙ 3: Импульс ПРОБИВАЕТ верх OB
+            bool breakCondition = false
+            if obMode == "Strict"
+                // Строгий режим: импульс должен ПОЛНОСТЬЮ ПОГЛОТИТЬ OB
+                breakCondition := impLow < obLow and impHigh > obHigh and impClose > obHigh
+            else
+                // Стандартный режим: импульс должен просто превысить верх
+                breakCondition := impHigh > obHigh
+
+            valid := obIsBearish and impIsBullish and breakCondition
+
+            // ✅ ФИЛЬТР ATR/CMR (если включён)
+            if valid and obFilterType != "None"
+                displacement := impClose - obLow
+                minDisplacement = volatilityFilter * obFilterMultiplier
+                valid := displacement >= minDisplacement
+
+        else
+            // ✅ КРИТЕРИЙ 1: OB — бычья свеча (close > open)
+            obIsBullish = obClose > obOpen
+
+            // ✅ КРИТЕРИЙ 2: Импульс — сильная медвежья свеча
+            impIsBearish = impClose < impOpen
+
+            // ✅ КРИТЕРИЙ 3: Импульс ПРОБИВАЕТ низ OB
+            bool breakCondition = false
+            if obMode == "Strict"
+                // Строгий режим: импульс должен ПОЛНОСТЬЮ ПОГЛОТИТЬ OB
+                breakCondition := impHigh > obHigh and impLow < obLow and impClose < obLow
+            else
+                // Стандартный режим: импульс должен просто превысить низ
+                breakCondition := impLow < obLow
+
+            valid := obIsBullish and impIsBearish and breakCondition
+
+            // ✅ ФИЛЬТР ATR/CMR (если включён)
+            if valid and obFilterType != "None"
+                displacement := obHigh - impClose
+                minDisplacement = volatilityFilter * obFilterMultiplier
+                valid := displacement >= minDisplacement
+
+    valid
+
+// ─────────────────────────────────────────────────────────────────
+// СОЗДАНИЕ OB (БОКС + ПОДПИСЬ)
+// ─────────────────────────────────────────────────────────────────
+f_createOB(isBullish, isInternal, candleIdx) =>
+    bool created = false
+
+    if f_isValidOB(isBullish, candleIdx)
+        obTop = high[candleIdx]
+        obBottom = low[candleIdx]
+
+        // Цвета и стили
+        colorOB = isBullish ? (isInternal ? colorBullishInternalOB : colorBullishOB) : (isInternal ? colorBearishInternalOB : colorBearishOB)
+        borderColor = isBullish ? #089981 : #F23645
+        borderWidth = isInternal ? 1 : 2
+        extendLength = isInternal ? 15 : 20
+        labelText = isInternal ? "OB-I" : "OB"
+        labelStyle = isBullish ? label.style_label_down : label.style_label_up
+        yPos = isBullish ? obTop : obBottom
+
+        // Создать OB
+        ob = OrderBlock.new(obTop, obBottom, bar_index - candleIdx, isBullish, false, isInternal, na, na)
+        ob.displayBox := box.new(bar_index - candleIdx, obTop, bar_index + extendLength, obBottom,
+                                 border_color=borderColor, bgcolor=colorOB, border_width=borderWidth, extend=extend.right)
+
+        if showOBLabels
+            ob.displayLabel := label.new(bar_index - candleIdx, yPos, labelText,
+                                         color=color.new(borderColor, isInternal ? 30 : 0),
+                                         textcolor=isInternal ? borderColor : color.white,
+                                         style=labelStyle, size=size.tiny)
+
+        array.push(orderBlocks, ob)
+        created := true
+
+    created
+
+
+
+
+// ==================================================================================================================================================================
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// ═══════════════════════════════════════════════════════════════════
+// ОБНАРУЖЕНИЕ НОВЫХ ОРДЕР-БЛОКОВ (ANTI-REPAINT)
+// ═══════════════════════════════════════════════════════════════════
+
+var bool newBullishOB = false
+var bool newBearishOB = false
+var bool newBullishInternalOB = false
+var bool newBearishInternalOB = false
+
+// Сброс на каждом баре
+newBullishOB := false
+newBearishOB := false
+newBullishInternalOB := false
+newBearishInternalOB := false
+
+// ⚠️ ОБНАРУЖЕНИЕ ТОЛЬКО НА ПОДТВЕРЖДЁННОМ БАРЕ
+if barstate.isconfirmed
+    // ═══ ОСНОВНЫЕ ОРДЕР-БЛОКИ ═══
+    if showOB
+        // БЫЧИЙ OB = искать медвежью свечу ПЕРЕД свинг-минимумом
+        if not na(swingLow)
+            for i = 1 to swingLength + 5
+                if close[i] < open[i]  // Найдена медвежья свеча
+                    if f_createOB(true, false, i)
+                        newBullishOB := true
+                    break
+
+        // МЕДВЕЖИЙ OB = искать бычью свечу ПЕРЕД свинг-максимумом
+        if not na(swingHigh)
+            for i = 1 to swingLength + 5
+                if close[i] > open[i]  // Найдена бычья свеча
+                    if f_createOB(false, false, i)
+                        newBearishOB := true
+                    break
+
+    // ═══ ВНУТРЕННИЕ ОРДЕР-БЛОКИ ═══
+    if showInternalOB
+        // Внутренний бычий OB
+        if not na(internalLow)
+            for i = 1 to internalSwingLength + 3
+                if close[i] < open[i]
+                    if f_createOB(true, true, i)
+                        newBullishInternalOB := true
+                    break
+
+        // Внутренний медвежий OB
+        if not na(internalHigh)
+            for i = 1 to internalSwingLength + 3
+                if close[i] > open[i]
+                    if f_createOB(false, true, i)
+                        newBearishInternalOB := true
+                    break
+
+// ═══════════════════════════════════════════════════════════════════
+// МИТИГАЦИЯ И УПРАВЛЕНИЕ ОРДЕР-БЛОКАМИ
+// ═══════════════════════════════════════════════════════════════════
+
+// Проверка митигации на каждом баре
+if array.size(orderBlocks) > 0
+    for i = array.size(orderBlocks) - 1 to 0
+        ob = array.get(orderBlocks, i)
+        if not ob.mitigated
+            // Митигация на 50% зоны
+            midPoint = (ob.top + ob.bottom) / 2
+
+            mitigated = obMitigationType == "Close" ?
+                 (ob.isBullish and close <= midPoint) or (not ob.isBullish and close >= midPoint) :
+                 (ob.isBullish and low <= midPoint) or (not ob.isBullish and high >= midPoint)
+
+            if mitigated
+                ob.mitigated := true
+                box.delete(ob.displayBox)
+                if not na(ob.displayLabel)
+                    label.delete(ob.displayLabel)
+                array.remove(orderBlocks, i)
+
+// Ограничение количества хранимых OB (для производительности)
+if array.size(orderBlocks) > 100
+    oldOb = array.shift(orderBlocks)
+    box.delete(oldOb.displayBox)
+    if not na(oldOb.displayLabel)
+        label.delete(oldOb.displayLabel)
+
+// ─────────────────────────────────────────────────────────────────
+// ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ
+// ─────────────────────────────────────────────────────────────────
+// Массив для хранения всех FVG-боксов
+var array<box> fvgBoxes = array.new<box>()
+
+// ATR для фильтра FVG
+atrFVG = ta.atr(144) * fvgThreshold
+
+// Переменные для отслеживания последовательных FVG
+var bool prevBullFVG = false
+var bool prevBearFVG = false
+
+// ─────────────────────────────────────────────────────────────────
+// ОБНАРУЖЕНИЕ И СОЗДАНИЕ FVG
+// ─────────────────────────────────────────────────────────────────
+if showFVG
+    // Бычий FVG: (low - high[2]) > ATR AND low > high[2] AND close[1] > high[2]
+    bull = (low - high[2]) > atrFVG and low > high[2] and close[1] > high[2]
+
+    if bull
+        lineCount = 13
+
+        if prevBullFVG
+            // Последовательный FVG
+            step = math.abs(low - low[1]) / lineCount
+            for i = 0 to lineCount - 1
+                boxTop = low[1] + (i + 1) * step
+                boxBottom = low[1] + i * step
+
+                box newBox = na
+
+                if showFVGLabels and i == 0
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBullishFVG, text="Liquidity Void   ", text_size=size.tiny, text_halign=text.align_right, text_valign=text.align_bottom, text_color=na)
+                else
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBullishFVG)
+
+                array.push(fvgBoxes, newBox)
+        else
+            // Новый FVG
+            step = math.abs(low - high[2]) / lineCount
+            for i = 0 to lineCount - 1
+                boxTop = high[2] + (i + 1) * step
+                boxBottom = high[2] + i * step
+
+                box newBox = na
+
+                if showFVGLabels and i == 0
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBullishFVG, text="Liquidity Void   ", text_size=size.tiny, text_halign=text.align_right, text_valign=text.align_bottom, text_color=na)
+                else
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBullishFVG)
+
+                array.push(fvgBoxes, newBox)
+
+        prevBullFVG := true
+    else
+        prevBullFVG := false
+
+    // Медвежий FVG: (low[2] - high) > ATR AND high < low[2] AND close[1] < low[2]
+    bear = (low[2] - high) > atrFVG and high < low[2] and close[1] < low[2]
+
+    if bear
+        lineCount = 13
+
+        if prevBearFVG
+            // Последовательный FVG
+            step = math.abs(high[1] - high) / lineCount
+            for i = 0 to lineCount - 1
+                boxTop = high + (i + 1) * step
+                boxBottom = high + i * step
+
+                box newBox = na
+
+                if showFVGLabels and i == lineCount - 1
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBearishFVG, text="Liquidity Void   ", text_size=size.tiny, text_halign=text.align_right, text_valign=text.align_top, text_color=na)
+                else
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBearishFVG)
+
+                array.push(fvgBoxes, newBox)
+        else
+            // Новый FVG
+            step = math.abs(low[2] - high) / lineCount
+            for i = 0 to lineCount - 1
+                boxTop = high + (i + 1) * step
+                boxBottom = high + i * step
+
+                box newBox = na
+
+                if showFVGLabels and i == lineCount - 1
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBearishFVG, text="Liquidity Void   ", text_size=size.tiny, text_halign=text.align_right, text_valign=text.align_top, text_color=na)
+                else
+                    newBox := box.new(bar_index - 2, boxTop, bar_index, boxBottom, border_color=na, bgcolor=colorBearishFVG)
+
+                array.push(fvgBoxes, newBox)
+
+        prevBearFVG := true
+    else
+        prevBearFVG := false
+
+// ─────────────────────────────────────────────────────────────────
+// РАСШИРЕНИЕ И МИТИГАЦИЯ FVG (НА КАЖДОМ БАРЕ)
+// ─────────────────────────────────────────────────────────────────
+if array.size(fvgBoxes) > 0
+    for i = array.size(fvgBoxes) - 1 to 0
+        if i < array.size(fvgBoxes)
+            currentBox = array.get(fvgBoxes, i)
+            boxTop = currentBox.get_top()
+            boxBottom = currentBox.get_bottom()
+
+            // Проверка, прошла ли цена через бокс (митигация)
+            if high > boxBottom and low < boxTop
+                if showFilledFVG
+                    // Изменить цвет на "заполненный"
+                    currentBox.set_bgcolor(colorFilledFVG)
+                else
+                    // Удалить бокс
+                    currentBox.delete()
+                array.remove(fvgBoxes, i)
+            else
+                // Расширить бокс вправо
+                currentBox.set_right(bar_index + 1)
+
+                // Изменить цвет текста после 21 бара
+                if bar_index - currentBox.get_left() > 21
+                    currentBox.set_text_color(chart.fg_color)
+
+// Ограничение количества боксов до 500
+if array.size(fvgBoxes) > 150
+    oldBox = array.shift(fvgBoxes)
+    box.delete(oldBox)
+
+// ═══════════════════════════════════════════════════════════════════
+// ОБНАРУЖЕНИЕ ЛИКВИДНОСТИ И СВИПОВ
+// ═══════════════════════════════════════════════════════════════════
+
+buySideLiquidity = ta.highest(high, liquidityLookback)
+sellSideLiquidity = ta.lowest(low, liquidityLookback)
+
+var line buySideLine = na
+var line sellSideLine = na
+var label buySideLabel = na
+var label sellSideLabel = na
+
+if showLiquidity
+    if high == buySideLiquidity
+        if not na(buySideLine)
+            line.delete(buySideLine)
+            label.delete(buySideLabel)
+        buySideLine := line.new(bar_index - liquidityLookback, buySideLiquidity, bar_index + 10, buySideLiquidity, color=color.new(#F23645, 50), width=2, style=line.style_dotted, extend=extend.right)
+        buySideLabel := label.new(bar_index, buySideLiquidity, "BSL", color=color.new(#F23645, 30), textcolor=color.white, style=label.style_label_down, size=size.tiny)
+
+    if low == sellSideLiquidity
+        if not na(sellSideLine)
+            line.delete(sellSideLine)
+            label.delete(sellSideLabel)
+        sellSideLine := line.new(bar_index - liquidityLookback, sellSideLiquidity, bar_index + 10, sellSideLiquidity, color=color.new(#089981, 50), width=2, style=line.style_dotted, extend=extend.right)
+        sellSideLabel := label.new(bar_index, sellSideLiquidity, "SSL", color=color.new(#089981, 30), textcolor=color.white, style=label.style_label_up, size=size.tiny)
+
+recentSweepBull = false
+recentSweepBear = false
+isBullishSweep = low[1] < sellSideLiquidity and close > sellSideLiquidity
+isBearishSweep = high[1] > buySideLiquidity and close < buySideLiquidity
+
+for i = 0 to 5
+    if low[i] < sellSideLiquidity[i+1] and close[i] > sellSideLiquidity[i+1]
+        recentSweepBull := true
+    if high[i] > buySideLiquidity[i+1] and close[i] < buySideLiquidity[i+1]
+        recentSweepBear := true
+
+// ═══════════════════════════════════════════════════════════════════
+// РАВНЫЕ МАКСИМУМЫ/МИНИМУМЫ
+// ═══════════════════════════════════════════════════════════════════
+
+var array<float> recentHighs = array.new<float>()
+var array<int> recentHighBars = array.new<int>()
+var array<float> recentLows = array.new<float>()
+var array<int> recentLowBars = array.new<int>()
+
+if not na(swingHigh)
+    array.push(recentHighs, swingHigh)
+    array.push(recentHighBars, bar_index - swingLength)
+    if array.size(recentHighs) > 5
+        array.shift(recentHighs)
+        array.shift(recentHighBars)
+
+if not na(swingLow)
+    array.push(recentLows, swingLow)
+    array.push(recentLowBars, bar_index - swingLength)
+    if array.size(recentLows) > 5
+        array.shift(recentLows)
+        array.shift(recentLowBars)
+
+var line eqhLine = na
+var line eqlLine = na
+var label eqhLabel = na
+var label eqlLabel = na
+
+if showEQH and array.size(recentHighs) >= 2
+    lastHigh = array.get(recentHighs, array.size(recentHighs) - 1)
+    prevHigh = array.get(recentHighs, array.size(recentHighs) - 2)
+
+    if isEqualPrice(lastHigh, prevHigh, eqThreshold)
+        lastBar = array.get(recentHighBars, array.size(recentHighBars) - 1)
+        prevBar = array.get(recentHighBars, array.size(recentHighBars) - 2)
+
+        if not na(eqhLine)
+            line.delete(eqhLine)
+            label.delete(eqhLabel)
+
+        eqhLine := line.new(prevBar, prevHigh, lastBar, lastHigh, color=colorEQH, width=2, style=line.style_solid)
+        eqhLabel := label.new(lastBar, lastHigh, "EQH", color=colorEQH, textcolor=color.white, style=label.style_label_down, size=size.tiny)
+
+if showEQH and array.size(recentLows) >= 2
+    lastLow = array.get(recentLows, array.size(recentLows) - 1)
+    prevLow = array.get(recentLows, array.size(recentLows) - 2)
+
+    if isEqualPrice(lastLow, prevLow, eqThreshold)
+        lastBar = array.get(recentLowBars, array.size(recentLowBars) - 1)
+        prevBar = array.get(recentLowBars, array.size(recentLowBars) - 2)
+
+        if not na(eqlLine)
+            line.delete(eqlLine)
+            label.delete(eqlLabel)
+
+        eqlLine := line.new(prevBar, prevLow, lastBar, lastLow, color=colorEQL, width=2, style=line.style_solid)
+        eqlLabel := label.new(lastBar, lastLow, "EQL", color=colorEQL, textcolor=color.white, style=label.style_label_up, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════
+// СИЛЬНЫЕ/СЛАБЫЕ МАКСИМУМЫ/МИНИМУМЫ
+// ═══════════════════════════════════════════════════════════════════
+
+var label strongHighLabel = na
+var label strongLowLabel = na
+
+if showStrongWeakHL
+    if not na(swingHigh)
+        isStrong = high[swingLength] > high[swingLength + 1]
+        labelText = isStrong ? "SH" : "WH"
+        labelColor = isStrong ? color.red : color.gray
+
+        if not na(strongHighLabel)
+            label.delete(strongHighLabel)
+        strongHighLabel := label.new(bar_index - swingLength, high[swingLength], labelText, color=color.new(labelColor, 70), textcolor=labelColor, style=label.style_label_down, size=size.tiny)
+
+    if not na(swingLow)
+        isStrong = low[swingLength] < low[swingLength + 1]
+        labelText = isStrong ? "SL" : "WL"
+        labelColor = isStrong ? color.green : color.gray
+
+        if not na(strongLowLabel)
+            label.delete(strongLowLabel)
+        strongLowLabel := label.new(bar_index - swingLength, low[swingLength], labelText, color=color.new(labelColor, 70), textcolor=labelColor, style=label.style_label_up, size=size.tiny)
+
+// ═══════════════════════════════════════════════════════════════════
+// ПРЕМИЯ/ДИСКОНТ — ПОЛНЫЙ РАЗДЕЛ
+// ═══════════════════════════════════════════════════════════════════
+
+var float trailingTop = na
+var float trailingBottom = na
+
+if recentBOS and bar_index == lastBOSBar
+    if currentTrend == "bullish"
+        trailingBottom := lastSwingLow
+        if na(trailingTop)
+            trailingTop := high
+    else
+        trailingTop := lastSwingHigh
+        if na(trailingBottom)
+            trailingBottom := low
+
+if not na(trailingTop) and high > trailingTop
+    trailingTop := high
+
+if not na(trailingBottom) and low < trailingBottom
+    trailingBottom := low
+
+var float swingHigh_PD = na
+var float swingLow_PD = na
+
+swingHigh_PD := switch pdMode
+    "Trailing Swings" => trailingTop
+    "Daily Range" => request.security(syminfo.tickerid, "D", high, lookahead=barmerge.lookahead_on)
+    "Weekly Range" => request.security(syminfo.tickerid, "W", high, lookahead=barmerge.lookahead_on)
+    "Monthly Range" => request.security(syminfo.tickerid, "M", high, lookahead=barmerge.lookahead_on)
+    => trailingTop
+
+swingLow_PD := switch pdMode
+    "Trailing Swings" => trailingBottom
+    "Daily Range" => request.security(syminfo.tickerid, "D", low, lookahead=barmerge.lookahead_on)
+    "Weekly Range" => request.security(syminfo.tickerid, "W", low, lookahead=barmerge.lookahead_on)
+    "Monthly Range" => request.security(syminfo.tickerid, "M", low, lookahead=barmerge.lookahead_on)
+    => trailingBottom
+
+high100 = swingHigh_PD
+low0 = swingLow_PD
+range_PD = high100 - low0
+
+var float level786 = na
+var float level618 = na
+var float level50 = na
+var float level382 = na
+var float level236 = na
+
+if pdZoneMode == "5 Zones (Fibonacci)"
+    level786 := low0 + (range_PD * 0.786)
+    level618 := low0 + (range_PD * 0.618)
+    level50 := low0 + (range_PD * 0.5)
+    level382 := low0 + (range_PD * 0.382)
+    level236 := low0 + (range_PD * 0.236)
+else
+    level786 := low0 + (range_PD * 0.95)
+    level618 := low0 + (range_PD * 0.525)
+    level50 := low0 + (range_PD * 0.5)
+    level382 := low0 + (range_PD * 0.475)
+    level236 := low0 + (range_PD * 0.05)
+
+inStrongPremium = close > level786
+inPremium = close > level618 and close <= level786
+inEquilibrium = close >= level382 and close <= level618
+inDiscount = close < level382 and close >= level236
+inStrongDiscount = close < level236
+
+distanceToEQ = math.abs(close - level50) / level50 * 100
+
+bounceFromStrongDiscount = inStrongDiscount[1] and not inStrongDiscount
+bounceFromStrongPremium = inStrongPremium[1] and not inStrongPremium
+
+showLines = pdStyle == "Lignes" or pdStyle == "Zones + Lignes"
+showZones = pdStyle == "Zones Colorées" or pdStyle == "Zones + Lignes"
+
+plot(showPDZones and showPremiumDiscount and showLines ? level786 : na, "Сильная премия", color=color.new(#F23645, 40), linewidth=1)
+plot(showPDZones and showPremiumDiscount and showLines ? level618 : na, "Премия", color=color.new(#F23645, 60), linewidth=2)
+plot(showPDZones and showPremiumDiscount and showLines ? level50 : na, "Равновесие", color=color.new(color.gray, 40), linewidth=3)
+plot(showPDZones and showPremiumDiscount and showLines ? level382 : na, "Дисконт", color=color.new(#089981, 60), linewidth=2)
+plot(showPDZones and showPremiumDiscount and showLines ? level236 : na, "Сильный дисконт", color=color.new(#089981, 40), linewidth=1)
+
+p1 = plot(showPDZones and showPremiumDiscount and showZones ? high100 : na, display=display.none)
+p2 = plot(showPDZones and showPremiumDiscount and showZones ? level786 : na, display=display.none)
+fill(p1, p2, color=color.new(#F23645, 90))
+
+p3 = plot(showPDZones and showPremiumDiscount and showZones ? level786 : na, display=display.none)
+p4 = plot(showPDZones and showPremiumDiscount and showZones ? level618 : na, display=display.none)
+fill(p3, p4, color=color.new(#F23645, 92))
+
+p5 = plot(showPDZones and showPremiumDiscount and showZones ? level618 : na, display=display.none)
+p6 = plot(showPDZones and showPremiumDiscount and showZones ? level382 : na, display=display.none)
+fill(p5, p6, color=color.new(color.gray, 95))
+
+p7 = plot(showPDZones and showPremiumDiscount and showZones ? level382 : na, display=display.none)
+p8 = plot(showPDZones and showPremiumDiscount and showZones ? level236 : na, display=display.none)
+fill(p7, p8, color=color.new(#089981, 92))
+
+p9 = plot(showPDZones and showPremiumDiscount and showZones ? level236 : na, display=display.none)
+p10 = plot(showPDZones and showPremiumDiscount and showZones ? low0 : na, display=display.none)
+fill(p9, p10, color=color.new(#089981, 90))
+
+// ═══════════════════════════════════════════════════════════════════
+// ОТОБРАЖЕНИЕ УРОВНЕЙ ПРЕДЫДУЩЕГО ДНЯ
+// ═══════════════════════════════════════════════════════════════════
+
+// Горизонтальные линии PDH/PDL/PDM
+plot(showPrevDayLevels and timeframe.isintraday ? prevDayHigh : na,
+     "PDH", color=color.new(#F23645, pdTransparency), linewidth=2, style=plot.style_linebr)
+
+plot(showPrevDayLevels and timeframe.isintraday ? prevDayLow : na,
+     "PDL", color=color.new(#089981, pdTransparency), linewidth=2, style=plot.style_linebr)
+
+plot(showPrevDayLevels and timeframe.isintraday ? prevDayMid : na,
+     "PDM", color=color.new(color.gray, pdTransparency), linewidth=1, style=plot.style_circles)
+
+// Зона между PDH и PDL (режим Зона)
+pdhPlot = plot(showPrevDayLevels and pdLineStyle == "Zone" and timeframe.isintraday ? prevDayHigh : na, display=display.none)
+pdlPlot = plot(showPrevDayLevels and pdLineStyle == "Zone" and timeframe.isintraday ? prevDayLow : na, display=display.none)
+fill(pdhPlot, pdlPlot, color=color.new(color.gray, 95), title="PDH/PDL Range")
+
+// Подписи PDH/PDL/Bias
+var label pdhLabel = na
+var label pdlLabel = na
+var label biasLabel = na
+
+if showPrevDayLevels and barstate.islast and timeframe.isintraday
+    // Подпись PDH
+    if not na(pdhLabel)
+        label.delete(pdhLabel)
+    pdhLabel := label.new(bar_index + 5, prevDayHigh, "PDH",
+                          color=color.new(#F23645, 70), textcolor=#F23645,
+                          style=label.style_label_left, size=size.small)
+
+    // Подпись PDL
+    if not na(pdlLabel)
+        label.delete(pdlLabel)
+    pdlLabel := label.new(bar_index + 5, prevDayLow, "PDL",
+                          color=color.new(#089981, 70), textcolor=#089981,
+                          style=label.style_label_left, size=size.small)
+
+    // Подпись Daily Bias
+    if showDailyBias
+        if not na(biasLabel)
+            label.delete(biasLabel)
+        biasText = "📊 БАЙАС: " + dailyBias
+        biasLabel := label.new(bar_index, prevDayMid, biasText,
+                               color=color.new(dailyBiasColor, 70), textcolor=color.white,
+                               style=label.style_label_center, size=size.normal)
+
+inDiscount_Signal = inDiscount or inStrongDiscount
+inPremium_Signal = inPremium or inStrongPremium
+
+// ═══════════════════════════════════════════════════════════════════
+// ФИБОНАЧЧИ РЕТРЕЙСМЕНТ PRO — ПОЛНАЯ ИНТЕГРАЦИЯ
+// ═══════════════════════════════════════════════════════════════════
+
+// Определение самого высокого и самого низкого значения за период
+fibHighestHigh = ta.highest(high, fibLength)
+fibLowestLow = ta.lowest(low, fibLength)
+
+// Определение тренда (SMA)
+fibTrendUp = ta.sma(close, fibLength) > ta.sma(close, fibLength * 2)
+
+// Точки отсчёта
+float fibStartPoint = fibTrendUp ? fibLowestLow : fibHighestHigh
+float fibEndPoint = fibTrendUp ? fibHighestHigh : fibLowestLow
+
+// Инверсия уровней, если включено
+if invertFib
+    temp = fibStartPoint
+    fibStartPoint := fibEndPoint
+    fibEndPoint := temp
+
+// Расчёт уровней Фибоначчи
+var array<float> fibLevels = array.new<float>(9)
+var array<float> fibRatios = array.from(0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0, 1.618, 2.618)
+var array<string> fibLabels = array.from("0%", "23.6%", "38.2%", "50%", "61.8%", "78.6%", "100%", "161.8%", "261.8%")
+
+for i = 0 to 8
+    array.set(fibLevels, i, fibStartPoint + (fibEndPoint - fibStartPoint) * array.get(fibRatios, i))
+
+// Нейтральные и профессиональные цвета (градиент серого)
+var array<color> fibColors = array.from(
+    #E0E0E0,
+    #BDBDBD,
+    #9E9E9E,
+    #757575,
+    #616161,
+    #424242,
+    #FFFFFF,
+    #CFD8DC,
+    #90A4AE)
+
+// ══════════════════════════════════════════════════════════════════════
+// ПРОРИСОВКА ЛИНИЙ ФИБОНАЧЧИ С УПРАВЛЕНИЕМ ЛИНИЯМИ
+// ══════════════════════════════════════════════════════════════════════
+var line[] fibLines = array.new_line(9)
+fibPastBar = bar_index - fibLength
+
+if showFibLines
+    for i = 0 to 8
+        // Удаление старой линии, если она существует
+        if array.size(fibLines) > i and not na(array.get(fibLines, i))
+            line.delete(array.get(fibLines, i))
+
+        // Разная толщина для 50% (равновесие)
+        lineWidth = (i == 3) ? 3 : 2
+
+        // Создание новой линии
+        newLine = line.new(
+            x1=fibPastBar,
+            y1=array.get(fibLevels, i),
+            x2=bar_index,
+            y2=array.get(fibLevels, i),
+            color=array.get(fibColors, i),
+            width=lineWidth)
+
+        // ⚠️ ВАЖНО: Сохранение новой линии в массиве
+        array.set(fibLines, i, newLine)
+
+// Отображение подписей Фибоначчи
+if showFibLabels and barstate.islast
+    for i = 0 to 8
+        label.new(
+             x=bar_index,
+             y=array.get(fibLevels, i),
+             text=array.get(fibLabels, i),
+             color=color.new(#FFFFFF, 50),
+             textcolor=color.black,
+             size=size.tiny,
+             style=label.style_label_down)
+
+// ═══════════════════════════════════════════════════════════════════
+// ЗОНЫ ИНТЕРЕСА ФИБОНАЧЧИ (61.8% - 78.6%)
+// ═══════════════════════════════════════════════════════════════════
+
+// ⚠️ ГЛОБАЛЬНОЕ ОБЪЯВЛЕНИЕ ПЕРЕМЕННЫХ (вне блоков if)
+fibPrice618 = fibStartPoint + (fibEndPoint - fibStartPoint) * 0.618
+fibPrice786 = fibStartPoint + (fibEndPoint - fibStartPoint) * 0.786
+
+var box fibFutureZoneBox = na
+
+if showFibFutureZones and barstate.islast
+    // Определение границ зоны
+    fibZoneTop = math.max(fibPrice618, fibPrice786)
+    fibZoneBottom = math.min(fibPrice618, fibPrice786)
+
+    // Временные координаты с разрывом
+    fibFutureStart = bar_index + fibGapBars + 1
+    fibFutureEnd = bar_index + fibGapBars + fibProjectionBars
+
+    // Удаление старого бокса
+    if not na(fibFutureZoneBox)
+        box.delete(fibFutureZoneBox)
+
+    // Определение цвета и текста в зависимости от тренда и инверсии
+    var color fibZoneColor = color.blue
+    var color fibBorderColor = color.blue
+    var string fibZoneText = "Зона 61.8% - 78.6%"
+
+    // Логика: тренд + инверсия
+    if fibTrendUp
+        if not invertFib
+            // Бычий тренд + нормальный Фибоначчи = зона продажи/сопротивления
+            fibZoneColor := color.new(color.red, 85)
+            fibBorderColor := color.red
+            fibZoneText := "OTE"
+        else
+            // Бычий тренд + инвертированный Фибоначчи = зона покупки/поддержки
+            fibZoneColor := color.new(color.green, 85)
+            fibBorderColor := color.green
+            fibZoneText := "OTE"
+    else
+        if not invertFib
+            // Медвежий тренд + нормальный Фибоначчи = зона покупки/поддержки
+            fibZoneColor := color.new(color.green, 85)
+            fibBorderColor := color.green
+            fibZoneText := "OTE"
+        else
+            // Медвежий тренд + инвертированный Фибоначчи = зона продажи/сопротивления
+            fibZoneColor := color.new(color.red, 85)
+            fibBorderColor := color.red
+            fibZoneText := "OTE"
+
+    // Создание будущей зоны
+    fibFutureZoneBox := box.new(
+         left=fibFutureStart,
+         top=fibZoneTop,
+         right=fibFutureEnd,
+         bottom=fibZoneBottom,
+         border_color=fibBorderColor,
+         border_width=2,
+         bgcolor=fibZoneColor,
+         text=fibZoneText,
+         text_color=color.white,
+         text_size=size.small,
+         text_halign=text.align_center,
+         text_valign=text.align_center)
+
+// Расширение линий 61.8% и 78.6% в будущее
+if showFibFutureZones and showFibLines and barstate.islast
+    // Линия 61.8% пунктиром
+    line.new(
+         x1=bar_index,
+         y1=fibPrice618,
+         x2=bar_index + fibGapBars + fibProjectionBars,
+         y2=fibPrice618,
+         color=color.new(color.purple, 50),
+         width=1,
+         style=line.style_dashed)
+
+    // Линия 78.6% пунктиром
+    line.new(
+         x1=bar_index,
+         y1=fibPrice786,
+         x2=bar_index + fibGapBars + fibProjectionBars,
+         y2=fibPrice786,
+         color=color.new(color.gray, 50),
+         width=1,
+         style=line.style_dashed)
+
+// Переменные для сигналов и дашборда (теперь fibPrice618 и fibPrice786 доступны)
+inFibZone618_786 = close >= math.min(fibPrice618, fibPrice786) and close <= math.max(fibPrice618, fibPrice786)
+
+// ═══════════════════════════════════════════════════════════════════
+// ТАЙМИНГ СИГНАЛА — ПОСЛЕ ОПТИМАЛЬНОГО BOS
+// ═══════════════════════════════════════════════════════════════════
+
+barsSeqSinceBOS = bar_index - lastBOSBar
+isOptimalTimingAfterBOS = barsSeqSinceBOS > 15 and barsSeqSinceBOS < 240
+
+// ═══════════════════════════════════════════════════════════════════
+// ФУНКЦИИ ДЛЯ ОБНАРУЖЕНИЯ АКТИВНЫХ OB/FVG
+// ═══════════════════════════════════════════════════════════════════
+
+f_findActiveOB(isBull) =>
+    float zTop = na
+    float zBottom = na
+    int zBar = 0
+    bool hasZone = false
+
+    if array.size(orderBlocks) > 0
+        for i = array.size(orderBlocks) - 1 to 0
+            ob = array.get(orderBlocks, i)
+            if ob.isBullish == isBull and not ob.mitigated and bar_index - ob.startBar <= 50
+                zTop := ob.top
+                zBottom := ob.bottom
+                zBar := ob.startBar
+                hasZone := true
+                break
+
+    [zTop, zBottom, zBar, hasZone]
+
+f_findActiveFVG(isBull) =>
+    float zTop = na
+    float zBottom = na
+    int zBar = 0
+    bool hasZone = false
+
+    if array.size(fvgBoxes) > 0
+        for i = array.size(fvgBoxes) - 1 to 0
+            currentBox = array.get(fvgBoxes, i)
+            boxTop = currentBox.get_top()
+            boxBottom = currentBox.get_bottom()
+            boxLeft = currentBox.get_left()
+
+            barsBack = bar_index - boxLeft
+
+            if barsBack >= 0 and barsBack <= 50
+                inZone = low <= boxTop and high >= boxBottom
+
+                if inZone
+                    if isBull and boxBottom <= low
+                        zTop := boxTop
+                        zBottom := boxBottom
+                        zBar := boxLeft
+                        hasZone := true
+                        break
+
+                    if not isBull and boxTop >= high
+                        zTop := boxTop
+                        zBottom := boxBottom
+                        zBar := boxLeft
+                        hasZone := true
+                        break
+
+    [zTop, zBottom, zBar, hasZone]
+
+// ═══════════════════════════════════════════════════════════════════
+// ПЕРЕМЕННЫЕ АКТИВНЫХ OB/FVG — ПРЕДВАРИТЕЛЬНОЕ ОБЪЯВЛЕНИЕ ДЛЯ ДАШБОРДА
+// ═══════════════════════════════════════════════════════════════════
+
+[activeOBBullTop, activeOBBullBottom, activeOBBullBar, hasActiveOBBull] = f_findActiveOB(true)
+[activeOBBearTop, activeOBBearBottom, activeOBBearBar, hasActiveOBBear] = f_findActiveOB(false)
+[activeFVGBullTop, activeFVGBullBottom, activeFVGBullBar, hasActiveFVGBull] = f_findActiveFVG(true)
+[activeFVGBearTop, activeFVGBearBottom, activeFVGBearBar, hasActiveFVGBear] = f_findActiveFVG(false)
+
+hasOBFVGBull = hasActiveOBBull and hasActiveFVGBull
+hasOBFVGBear = hasActiveOBBear and hasActiveFVGBear
+
+/// ═══════════════════════════════════════════════════════════════════
+// СИСТЕМА ВХОДА OB + FVG CONFLUENCE
+// ═══════════════════════════════════════════════════════════════════
+
+// Обнаружение активных зон
+inOBBull = hasActiveOBBull and low <= activeOBBullTop and high >= activeOBBullBottom
+inFVGBull = hasActiveFVGBull and low <= activeFVGBullTop and high >= activeFVGBullBottom
+inZoneBull = inOBBull or inFVGBull
+
+inOBBear = hasActiveOBBear and high >= activeOBBearBottom and low <= activeOBBearTop
+inFVGBear = hasActiveFVGBear and high >= activeFVGBearBottom and low <= activeFVGBearTop
+inZoneBear = inOBBear or inFVGBear
+
+// Фильтры тренда
+trendFilterBull = currentTrend == "bullish"
+trendFilterBear = currentTrend == "bearish"
+
+// Триггеры (OB достаточно, FVG — бонус)
+triggerLong = (hasActiveOBBull or hasOBFVGBull) and inZoneBull and trendFilterBull
+triggerShort = (hasActiveOBBear or hasOBFVGBear) and inZoneBear and trendFilterBear
+
+// ═══════════════════════════════════════════════════════════════════
+// СИГНАЛЫ С РАСШИРЕННЫМ SL/TP — УСЛОВИЕ enableAutomaticSignals
+// ═══════════════════════════════════════════════════════════════════
+
+var label signalLabel = na
+var box obHighlightBox = na
+var box fvgHighlightBox = na
+var label bonusSignalLabel = na
+
+var bool signalActive = false
+var int lastSignalBar = 0
+var string lastSignalDirection = ""
+
+if currentTrend != lastSignalDirection and signalActive
+    signalActive := false
+
+cooldownPassed = (bar_index - lastSignalBar) >= signalCooldown
+
+// Сигналы OB + FVG (опционально)
+obLongCondition = useOBSignals and hasActiveOBBull and inOBBull and trendFilterBull
+obShortCondition = useOBSignals and hasActiveOBBear and inOBBear and trendFilterBear
+
+fvgLongBonus = useFVGSignals and hasActiveFVGBull and inFVGBull
+fvgShortBonus = useFVGSignals and hasActiveFVGBear and inFVGBear
+
+// ═══════════════════════════════════════════════════════════════════
+// ФИЛЬТРЫ ПРЕМИЯ/ДИСКОНТ
+// ═══════════════════════════════════════════════════════════════════
+
+// LONG валиден ТОЛЬКО в Дисконте или Сильном Дисконте
+pdFilterLong = inDiscount_Signal
+
+// SHORT валиден ТОЛЬКО в Премии или Сильной Премии
+pdFilterShort = inPremium_Signal
+
+// ═══════════════════════════════════════════════════════════════════
+// ФИНАЛЬНЫЕ СИГНАЛЫ С ФИЛЬТРОМ P/D
+// ═══════════════════════════════════════════════════════════════════
+
+// Сигнал LONG: OB обязателен + FVG опционален + ДИСКОНТ ОБЯЗАТЕЛЕН
+longSignal = obLongCondition and (not useFVGSignals or fvgLongBonus) and pdFilterLong and not signalActive and cooldownPassed and enableAutomaticSignals
+
+// Сигнал SHORT: OB обязателен + FVG опционален + ПРЕМИЯ ОБЯЗАТЕЛЬНА
+shortSignal = obShortCondition and (not useFVGSignals or fvgShortBonus) and pdFilterShort and not signalActive and cooldownPassed and enableAutomaticSignals
+
+if barstate.isconfirmed and enableAutomaticSignals
+    if longSignal
+        signalActive := true
+        lastSignalBar := bar_index
+        lastSignalDirection := "bullish"
+
+        // Подсветка OB/FVG
+        if hasActiveOBBull
+            obHighlightBox := box.new(activeOBBullBar, activeOBBullTop, bar_index, activeOBBullBottom,
+                 border_color=color.new(#089981, 0), bgcolor=color.new(#089981, 80), border_width=3)
+
+        if hasActiveFVGBull
+            fvgHighlightBox := box.new(activeFVGBullBar, activeFVGBullTop, bar_index, activeFVGBullBottom,
+                 border_color=color.new(#2157f3, 0), bgcolor=color.new(#2157f3, 85), border_width=2)
+
+        // Подпись сигнала (без SL/TP)
+        signalText = "📈 LONG " + (useFVGSignals and hasActiveFVGBull ? "OB+FVG" : "OB")
+        signalLabel := label.new(bar_index, low, signalText, color=colorSignalB, textcolor=color.white,
+             style=label.style_label_up, size=size.small, textalign=text.align_left)
+
+    else if shortSignal
+        signalActive := true
+        lastSignalBar := bar_index
+        lastSignalDirection := "bearish"
+
+        // Подсветка OB/FVG
+        if hasActiveOBBear
+            obHighlightBox := box.new(activeOBBearBar, activeOBBearTop, bar_index, activeOBBearBottom,
+                 border_color=color.new(#F23645, 0), bgcolor=color.new(#F23645, 80), border_width=3)
+
+        if hasActiveFVGBear
+            fvgHighlightBox := box.new(activeFVGBearBar, activeFVGBearTop, bar_index, activeFVGBearBottom,
+                 border_color=color.new(#9900FF, 0), bgcolor=color.new(#9900FF, 85), border_width=2)
+
+        // Подпись сигнала (без SL/TP)
+        signalText = "🔴 SHORT " + (useFVGSignals and hasActiveFVGBear ? "OB+FVG" : "OB")
+        signalLabel := label.new(bar_index, high, signalText, color=colorSignalB, textcolor=color.white,
+             style=label.style_label_down, size=size.small, textalign=text.align_left)
+
+// ═══════════════════════════════════════════════════════════════════
+// ВИЗУАЛЬНАЯ ИСТОРИЯ СИГНАЛОВ
+// ═══════════════════════════════════════════════════════════════════
+
+// Визуальная метка для истории (остаётся даже после удаления сигнала)
+// Визуальная история
+if showSignalHistory
+    if longSignal
+        label.new(bar_index, low, "▲", color=colorSignalB, textcolor=color.white, style=label.style_label_up, size=size.small,
+                  tooltip="LONG " + (useFVGSignals and hasActiveFVGBull ? "[OB+FVG]" : "[OB]"))
+
+    if shortSignal
+        label.new(bar_index, high, "▼", color=colorSignalB, textcolor=color.white, style=label.style_label_down, size=size.small,
+                  tooltip="SHORT " + (useFVGSignals and hasActiveFVGBear ? "[OB+FVG]" : "[OB]"))
+
+// ═══════════════════════════════════════════════════════════════════
+// УПРОЩЁННЫЙ ДАШБОРД V7.2 — С OTE
+var table dashboard = table.new(position.top_right, 2, 14, border_width=2, border_color=color.gray, bgcolor=color.new(color.black, 80))
+
+if barstate.islast
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 0 - ЗАГОЛОВОК
+    // ═══════════════════════════════════════════════════════════════
+    table.cell(dashboard, 0, 0, "SMC P.MASTER", bgcolor=color.new(#2962ff, 70), text_color=color.white, text_size=size.normal)
+    table.merge_cells(dashboard, 0, 0, 1, 0)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 1 - РЕЖИМ
+    // ═══════════════════════════════════════════════════════════════
+    modeStatus = enableAutomaticSignals ? "АВТО" : "РУЧНОЙ"
+    modeColor = enableAutomaticSignals ? #2157f3 : #FFD700
+    table.cell(dashboard, 0, 1, "Режим", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 1, modeStatus, bgcolor=color.new(modeColor, 70), text_color=color.white, text_size=size.small)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 2 - ТРЕНД
+    // ═══════════════════════════════════════════════════════════════
+    trendColor = currentTrend == "bullish" ? #089981 : currentTrend == "bearish" ? #F23645 : color.gray
+    table.cell(dashboard, 0, 2, "Тренд", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 2, currentTrend, bgcolor=color.new(trendColor, 70), text_color=color.white, text_size=size.small)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 3 - HTF БАЙАС
+    // ═══════════════════════════════════════════════════════════════
+    htfColor = htfAlignmentBull ? #089981 : htfAlignmentBear ? #F23645 : color.gray
+    htfText = htfAlignmentBull ? "БЫЧИЙ" : htfAlignmentBear ? "МЕДВЕЖИЙ" : "НЕЙТРАЛЬНЫЙ"
+    table.cell(dashboard, 0, 3, "HTF", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 3, htfText, bgcolor=color.new(htfColor, 70), text_color=color.white, text_size=size.tiny)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 4 - ОРДЕР-БЛОК
+    // ═══════════════════════════════════════════════════════════════
+    obStatus = hasActiveOBBull ? "✓" : hasActiveOBBear ? "✓" : "✗"
+    table.cell(dashboard, 0, 4, "OB", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 4, obStatus, text_color=color.white, text_size=size.small)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 5 - FVG
+    // ═══════════════════════════════════════════════════════════════
+    fvgStatus = hasActiveFVGBull ? "✓" : hasActiveFVGBear ? "✓" : "✗"
+    table.cell(dashboard, 0, 5, "FVG", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 5, fvgStatus, text_color=color.white, text_size=size.small)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 6 - СОВПАДЕНИЕ OB+FVG
+    // ═══════════════════════════════════════════════════════════════
+    confluenceStatus = hasOBFVGBull ? "✓ БЫЧИЙ" : hasOBFVGBear ? "✓ МЕДВЕЖИЙ" : "НЕТ"
+    confluenceColor = (hasOBFVGBull or hasOBFVGBear) ? #FFD700 : color.gray
+    table.cell(dashboard, 0, 6, "OB+FVG", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 6, confluenceStatus, bgcolor=color.new(confluenceColor, 60), text_color=color.white, text_size=size.small)
+
+    // ═══════════════════════════════════════════════════════════════
+    // СТРОКА 7 - ЗОНА ПРЕМИЯ/ДИСКОНТ
+    // ═══════════════════════════════════════════════════════════════
+    pdStatus = inStrongPremium ? "СИЛЬН.ПРЕМ" : inPremium ? "ПРЕМ" : inEquilibrium ? "РАВН" : inDiscount ? "ДИСК" : "СИЛЬН.ДИСК"
+    pdColor = inStrongPremium ? #F23645 : inPremium ? #FF6B6B : inEquilibrium ? color.gray : inDiscount ? #089981 : #089981
+    table.cell(dashboard, 0, 7, "Зона P/D", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 7, pdStatus, bgcolor=color.new(pdColor, 60), text_color=color.white, text_size=size.small)
+
+   // ═══════════════════════════════════════════════════════════════
+   // СТРОКА 8 - ЗОНА ФИБОНАЧЧИ (61.8-78.6)
+   // ═══════════════════════════════════════════════════════════════
+    fibZoneStatus = inFibZone618_786 ? "В ЗОНЕ" : "Снаружи"
+    fibZoneColor = inFibZone618_786 ? (fibTrendUp ? #089981 : #F23645) : color.gray
+    table.cell(dashboard, 0, 8, "Фиб 61.8-78.6", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 8, fibZoneStatus, bgcolor=color.new(fibZoneColor, 60), text_color=color.white, text_size=size.small)
+
+   // ═══════════════════════════════════════════════════════════════
+   // СТРОКА 9 - ДНЕВНОЙ БАЙАС
+   // ═══════════════════════════════════════════════════════════════
+    table.cell(dashboard, 0, 9, "Дневной байас", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 9, dailyBias, bgcolor=color.new(dailyBiasColor, 60), text_color=color.white, text_size=size.small)
+
+   // ═══════════════════════════════════════════════════════════════
+   // СТРОКА 10 - СТАТУС СИГНАЛА
+   // ═══════════════════════════════════════════════════════════════
+    signalStatus = enableAutomaticSignals ? (signalActive ? "В СДЕЛКЕ" : (triggerLong ? "LONG ⚡" : (triggerShort ? "SHORT ⚡" : "ГОТОВ"))) : "РУЧНОЙ"
+    signalStatusColor = enableAutomaticSignals ? (signalActive ? #2157f3 : (triggerLong or triggerShort ? colorSignalB : color.gray)) : #FFD700
+    table.cell(dashboard, 0, 10, "Статус", text_color=color.white, text_size=size.small)
+    table.cell(dashboard, 1, 10, signalStatus, bgcolor=color.new(signalStatusColor, 60), text_color=color.white, text_size=size.small)
+
+   // ═══════════════════════════════════════════════════════════════
+   // СТРОКА 11 - RSI
+   // ═══════════════════════════════════════════════════════════════
+rsiText = str.tostring(math.round(rsiValue, 1))
+rsiColor = rsiOversold ? #089981 : rsiOverbought ? #F23645 : color.gray
+rsiLabel = rsiOversold ? "ПЕРЕПРОДАН" : rsiOverbought ? "ПЕРЕКУПЛЕН" : "НЕЙТРАЛЬНО"
+table.cell(dashboard, 0, 11, "RSI(14)", text_color=color.white, text_size=size.small)
+table.cell(dashboard, 1, 11, rsiText + "\n" + rsiLabel, bgcolor=color.new(rsiColor, 60), text_color=color.white, text_size=size.small)
+
+   // ═══════════════════════════════════════════════════════════════
+   // ПОЛНЫЕ АЛЕРТЫ
+   // Алерты сигналов трейдинга
+alertcondition(longSignal, "🟢 LONG Сигнал", "Сигнал на покупку (LONG)")
+alertcondition(shortSignal, "🔴 SHORT Сигнал", "Сигнал на продажу (SHORT)")
+
+   // Алерты структуры
+alertcondition(recentBOS, "📊 Обнаружен BOS/MSS", "Break of Structure (BOS/MSS)")
+alertcondition(recentCHoCH, "🔄 Обнаружен CHoCH", "Change of Character (CHoCH)")
+
+   // Алерты новых ордер-блоков
+alertcondition(newBullishOB, "🟢 Бычий OB сформирован", "Обнаружен новый бычий ордер-блок")
+alertcondition(newBearishOB, "🔴 Медвежий OB сформирован", "Обнаружен новый медвежий ордер-блок")
+alertcondition(newBullishOB or newBearishOB, "📦 Любой OB сформирован", "Обнаружен новый ордер-блок (бычий или медвежий)")
+alertcondition(newBullishOB or newBearishOB or newBullishInternalOB or newBearishInternalOB, "📦 Любой OB (все типы)", "Обнаружен новый ордер-блок (основной или внутренний)")
+// END
+
+
+// ╔════════════════════════════════╗
+// ║      Download at               ║
+// ╚════════════════════════════════╝
+// ███████╗██╗███╗   ███╗██████╗ ██╗     ███████╗
+// ██╔════╝██║████╗ ████║██╔══██╗██║     ██╔════╝
+// ███████╗██║██╔████╔██║██████╔╝██║     █████╗  
+// ╚════██║██║██║╚██╔╝██║██╔═══╝ ██║     ██╔══╝  
+// ███████║██║██║ ╚═╝ ██║██║     ███████╗███████╗
+// ╚══════╝╚═╝╚═╝     ╚═╝╚═╝     ╚══════╝╚══════╝
+// ███████╗ ██████╗ ██████╗ ███████╗██╗  ██╗
+// ██╔════╝██╔═══██╗██╔══██╗██╔════╝╚██╗██╔╝
+// █████╗  ██║   ██║██████╔╝█████╗   ╚███╔╝ 
+// ██╔══╝  ██║   ██║██╔══██╗██╔══╝   ██╔██╗ 
+// ██║     ╚██████╔╝██║  ██║███████╗██╔╝ ██╗
+// ╚═╝      ╚═════╝ ╚═╝  ╚═╝╚══════╝╚═╝  ╚═╝
+// ████████╗ ██████╗  ██████╗ ██╗     ███████╗
+// ╚══██╔══╝██╔═══██╗██╔═══██╗██║     ██╔════╝
+//    ██║   ██║   ██║██║   ██║██║     ███████╗
+//    ██║   ██║   ██║██║   ██║██║     ╚════██║
+//    ██║   ╚██████╔╝╚██████╔╝███████╗███████║
+//    ╚═╝    ╚═════╝  ╚═════╝ ╚══════╝╚══════╝
+
+// ==========================================================================================
+
+// === Dashboard with Telegram Link ===
+var table myTable = table.new(position.top_center, 1, 1, border_width=1, frame_color=color.black, bgcolor=color.white)
+
+// Add Telegram Message to Dashboard
+table.cell(myTable, 0, 0, "Join Telegram @simpleforextools", bgcolor=color.blue, text_color=color.white, text_size=size.normal)
